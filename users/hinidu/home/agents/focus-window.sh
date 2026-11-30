@@ -28,9 +28,11 @@ for window_id in $(xdotool search --class kitty); do
     fi
 done
 
-# Like the `ca` fish function: agents of the session's directory, so that ←
-# from the session returns to them (`claude attach` would return to all
-# agents). CLAUDE_AGENTS_SELECT puts the cursor on the session, Enter opens
+# Like the `ca` fish function (both go through claude-agents-here, which adds
+# the ~/work settings): agents of the session's directory, so that ← from the
+# session returns to them (`claude attach` would return to all agents). kitty
+# starts in the session's directory, which claude-agents-here takes as the
+# one to show. CLAUDE_AGENTS_SELECT puts the cursor on the session, Enter opens
 # it; it's what Claude itself sets when it relaunches the agent view, not a
 # documented option, so without it the list just starts at the top.
 # xmonad reads this script's output to the end, so the new window must not
@@ -40,7 +42,7 @@ if [[ -n $session_workspace ]]; then
     kitty_name=(--name "workspace-$session_workspace")
 fi
 setsid --fork kitty "${kitty_name[@]}" --directory "$session_cwd" \
-    env CLAUDE_AGENTS_SELECT="$session_id" claude agents --cwd "$session_cwd" \
+    env CLAUDE_AGENTS_SELECT="$session_id" claude-agents-here \
     < /dev/null > /dev/null 2>&1
 if [[ -n $session_workspace ]]; then
     echo "workspace $session_workspace"

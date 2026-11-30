@@ -19,6 +19,33 @@ let
   # jq filters; bar.jq and panel.jq import the shared sessions.jq
   filters = ./agents;
 
+  # `claude agents` for the current directory, used by the fish `ca` function
+  # and by agents-focus-window (M-s <number>), so that every agent view gets
+  # the same settings. Project settings aren't inherited from parent folders,
+  # so under ~/work the VK proxy settings and MCP servers are passed
+  # explicitly; `claude agents` hands them to every session it dispatches.
+  # claude.nix declares those files only on the work laptop, and elsewhere the
+  # script has no ~/work case at all
+  claudeDir = config.programs.claude-code.configDir;
+  workSettings = "${claudeDir}/vk-proxy-settings.json";
+  workMcpConfig = "${claudeDir}/vk-mcp.json";
+  declared = file: config.home.file ? ${file};
+  workCase = ''
+    if [[ "$PWD/" == "$HOME/work/"* ]]; then
+        agent_options+=(--settings ${workSettings})
+        ${pkgs.lib.optionalString (declared workMcpConfig) "agent_options+=(--mcp-config ${workMcpConfig})"}
+    fi
+  '';
+  claudeAgentsHere = pkgs.writeShellApplication {
+    name = "claude-agents-here";
+    # claude comes from the system PATH
+    text = ''
+      agent_options=()
+      ${pkgs.lib.optionalString (declared workSettings) workCase}
+      exec claude agents --cwd . "''${agent_options[@]}" "$@"
+    '';
+  };
+
   readStates = pkgs.writeShellApplication {
     name = "agents-read-states";
     runtimeInputs = with pkgs; [ coreutils gnugrep jq xdotool ];
@@ -82,8 +109,8 @@ let
   # new one (on the workspace of the session's project)
   focusWindow = pkgs.writeShellApplication {
     name = "agents-focus-window";
-    # kitty and claude come from the system PATH
-    runtimeInputs = [ readStates ] ++ (with pkgs; [ xdotool libnotify util-linux ]);
+    # kitty comes from the system PATH
+    runtimeInputs = [ readStates claudeAgentsHere ] ++ (with pkgs; [ xdotool libnotify util-linux ]);
     text = "filters=${filters}\nprojects=${projects}\n" + builtins.readFile ./agents/focus-window.sh;
   };
 
@@ -138,7 +165,7 @@ let
   };
 in
 {
-  home.packages = [ agentsPanel focusWindow ];
+  home.packages = [ agentsPanel claudeAgentsHere focusWindow ];
 
   # Started by xmonad as a second status bar, right below the main one
   xdg.configFile."xmobar/agents.xmobarrc".text = ''
