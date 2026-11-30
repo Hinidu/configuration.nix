@@ -50,6 +50,9 @@ let
     }
   ];
 
+  # The VK settings for sessions under ~/work exist only there
+  onWorkLaptop = osConfig.networking.hostName == "vk-laptop";
+
   solarized = osConfig.solarized.colors;
 
   # Blend two #rrggbb colors: share 0 gives `from`, 1 gives `to`. Solarized
@@ -314,33 +317,37 @@ in
   home.file."${config.programs.claude-code.configDir}/themes/solarized.json".text =
     builtins.toJSON solarizedTheme;
 
-  # Sessions under ~/work go through the VK AI proxy on the corporate token
-  # instead of the personal subscription; the fish `ca` function passes this
-  # file to `claude agents --settings` there. The proxy serves no Opus or
-  # Fable, so every model tier maps to what it has. The token itself stays
-  # out of the repo: apiKeyHelper reads it at runtime from a 600 file.
-  home.file."${config.programs.claude-code.configDir}/vk-proxy-settings.json".text =
-    builtins.toJSON {
-      model = "sonnet";
-      apiKeyHelper = "cat ${config.xdg.configHome}/vk-ai-proxy/token";
-      env = {
-        ANTHROPIC_BASE_URL = "https://ai-proxy.vk.team";
-        ANTHROPIC_CUSTOM_HEADERS = "Plugin-Type: claude-code";
-        VK_LLM_PROXY_USER = "p.platto";
-        ANTHROPIC_DEFAULT_OPUS_MODEL = "claude-sonnet-5-5";
-        ANTHROPIC_DEFAULT_SONNET_MODEL = "claude-sonnet-5-5";
-        ANTHROPIC_DEFAULT_HAIKU_MODEL = "claude-haiku-4-5";
-        # Telemetry and error reports would reach Anthropic past the proxy
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+  # Settings for sessions under ~/work, only on the work laptop (onWorkLaptop):
+  # claude-agents-here (agents.nix, behind `ca` and M-s <number>) passes the
+  # two files below to `claude agents` there, and on other hosts, where they
+  # aren't declared, adds nothing.
+  #
+  # The VK AI proxy on the corporate token instead of the personal
+  # subscription (`--settings`). The proxy serves no Opus or Fable, so every
+  # model tier maps to what it has. The token itself stays out of the repo:
+  # apiKeyHelper reads it at runtime from a 600 file.
+  home.file."${config.programs.claude-code.configDir}/vk-proxy-settings.json" =
+    lib.mkIf onWorkLaptop {
+      text = builtins.toJSON {
+        model = "sonnet";
+        apiKeyHelper = "cat ${config.xdg.configHome}/vk-ai-proxy/token";
+        env = {
+          ANTHROPIC_BASE_URL = "https://ai-proxy.vk.team";
+          ANTHROPIC_CUSTOM_HEADERS = "Plugin-Type: claude-code";
+          VK_LLM_PROXY_USER = "p.platto";
+          ANTHROPIC_DEFAULT_OPUS_MODEL = "claude-sonnet-5-5";
+          ANTHROPIC_DEFAULT_SONNET_MODEL = "claude-sonnet-5-5";
+          ANTHROPIC_DEFAULT_HAIKU_MODEL = "claude-haiku-4-5";
+          # Telemetry and error reports would reach Anthropic past the proxy
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+        };
       };
     };
 
-  # MCP servers for sessions under ~/work on the work laptop, passed by the
-  # fish `ca` function as `claude agents --mcp-config`. Not
-  # programs.claude-code.mcpServers: that one is global and needs `package`
-  # set, since it wraps the binary.
+  # MCP servers (`--mcp-config`). Not programs.claude-code.mcpServers: that
+  # one is global and needs `package` set, since it wraps the binary.
   home.file."${config.programs.claude-code.configDir}/vk-mcp.json" =
-    lib.mkIf (osConfig.networking.hostName == "vk-laptop") {
+    lib.mkIf onWorkLaptop {
       text = builtins.toJSON {
         mcpServers = {
           # YTsaurus, read-only tools (Cypress, attributes, schemas, ACLs);
