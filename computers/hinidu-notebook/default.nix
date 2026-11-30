@@ -35,6 +35,8 @@
     height = 2200;
   };
 
+  screenLock.idleMinutes = 60;
+
   devices = {
     wifiInterface = "wlo1";
     acAdapter = "AC0";

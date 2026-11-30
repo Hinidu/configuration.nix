@@ -2,13 +2,11 @@
 
 # Login and lock screens. ly asks for the login and password in the text
 # console before X starts; in the session xss-lock runs xsecurelock after
-# `idleMinutes` without input (the most VK's NAC allows is 10) and before the
-# laptop suspends, e.g. when its lid is closed. xsecurelock asks for the same
-# password over the current desktop wallpaper and, unlike i3lock and others,
-# keeps the screen locked even if its password prompt crashes.
+# `screenLock.idleMinutes` without input and before the laptop suspends, e.g.
+# when its lid is closed. xsecurelock asks for the same password over the
+# current desktop wallpaper and, unlike i3lock and others, keeps the screen
+# locked even if its password prompt crashes.
 let
-  idleMinutes = 10;
-
   colors = config.solarized.colors;
 
   # Terminus sizes of the console font, in pixels of height
@@ -78,48 +76,64 @@ let
   '';
 in
 {
-  services.displayManager.ly = {
-    enable = true;
-    settings = {
-      # A config without this key is taken for one older than true color, and
-      # ly quietly falls back to eight colors, refusing the 256-color scene
-      full_color = true;
-      animation = "dur_file";
-      dur_file_path = "${dune}/dune.dur";
-      start_cmd = "${lyStart}";
-      bigclock = "en";
-      clear_password = true;
+  options.screenLock.idleMinutes = lib.mkOption {
+    type = lib.types.ints.positive;
+    # The most VK's NAC allows
+    default = 10;
+    description = "Minutes without input after which the screen locks.";
+  };
+
+  config = {
+    services.displayManager.ly = {
+      enable = true;
+      settings = {
+        # A config without this key is taken for one older than true color, and
+        # ly quietly falls back to eight colors, refusing the 256-color scene
+        full_color = true;
+        animation = "dur_file";
+        dur_file_path = "${dune}/dune.dur";
+        start_cmd = "${lyStart}";
+        bigclock = "en";
+        clear_password = true;
+      };
     };
-  };
 
-  # ly and the LUKS passphrase prompt are drawn in the console, whose default
-  # 8x16 font is tiny on a HiDPI screen; early, so the initrd gets it too
-  console = {
-    earlySetup = true;
-    packages = [ pkgs.terminus_font ];
-    font = "ter-v${toString consoleFontSize}n";
-  };
+    # ly and the LUKS passphrase prompt are drawn in the console, whose default
+    # 8x16 font is tiny on a HiDPI screen; early, so the initrd gets it too
+    console = {
+      earlySetup = true;
+      packages = [ pkgs.terminus_font ];
+      font = "ter-v${toString consoleFontSize}n";
+    };
 
-  # X's screen saver timer is what xss-lock waits for
-  services.xserver.displayManager.sessionCommands = ''
-    ${pkgs.xset}/bin/xset s ${toString (idleMinutes * 60)}
-  '';
+    # X's screen saver timer is what xss-lock waits for. DPMS has timers of its
+    # own (10 minutes by default) and would turn the screen off before it
+    # locks, so it goes off together with the lock
+    services.xserver.displayManager.sessionCommands =
+      let
+        idleSeconds = toString (config.screenLock.idleMinutes * 60);
+      in
+      ''
+        ${pkgs.xset}/bin/xset s ${idleSeconds}
+        ${pkgs.xset}/bin/xset dpms ${idleSeconds} ${idleSeconds} ${idleSeconds}
+      '';
 
-  # logind asks polkit whether a process may hold off suspend, and without it
-  # refuses everyone: then xss-lock locks only after waking up, showing the
-  # desktop for a few seconds
-  security.polkit.enable = true;
+    # logind asks polkit whether a process may hold off suspend, and without it
+    # refuses everyone: then xss-lock locks only after waking up, showing the
+    # desktop for a few seconds
+    security.polkit.enable = true;
 
-  programs.xss-lock = {
-    enable = true;
-    lockerCommand = "${locker}";
-    # No --notifier (xsecurelock's dimmer): with one, xss-lock locks only on
-    # the screen saver's next "cycle" event, and X doesn't send it once it has
-    # blanked the screen, so it dimmed and never locked
-    extraOptions = [
-      # Suspend waits until the screen is locked, so it's never shown unlocked
-      # on wake up
-      "--transfer-sleep-lock"
-    ];
+    programs.xss-lock = {
+      enable = true;
+      lockerCommand = "${locker}";
+      # No --notifier (xsecurelock's dimmer): with one, xss-lock locks only on
+      # the screen saver's next "cycle" event, and X doesn't send it once it has
+      # blanked the screen, so it dimmed and never locked
+      extraOptions = [
+        # Suspend waits until the screen is locked, so it's never shown unlocked
+        # on wake up
+        "--transfer-sleep-lock"
+      ];
+    };
   };
 }
