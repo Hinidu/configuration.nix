@@ -20,7 +20,9 @@ let
   # locked vault brings up pinentry when Claude Code starts the server.
   # Pinned: uvx would otherwise run whatever PyPI serves at startup. 0.1.1
   # requires mcp>=1.7.1 with no upper bound but imports mcp.server.fastmcp,
-  # which mcp 2.x renamed, so it fails at startup without `mcp<2`
+  # which mcp 2.x renamed, so it fails at startup without `mcp<2`.
+  # ytsaurus-yson adds the native YSON bindings ytsaurus-client needs
+  # for binary YSON; its manylinux wheel loads libstdc++ via nix-ld
   ytsaurusMcpServer = pkgs.writeShellApplication {
     name = "ytsaurus-mcp-server";
     runtimeInputs = [ config.programs.rbw.package pkgs.uv ];
@@ -34,7 +36,7 @@ let
         exit 1
       fi
       export MCP_YT_TOKEN="$token"
-      exec uvx --from ytsaurus-mcp==0.1.1 --with 'mcp<2' mcp_yt_server "$@"
+      exec uvx --from ytsaurus-mcp==0.1.1 --with 'mcp<2' --with ytsaurus-yson==0.4.10 mcp_yt_server "$@"
     '';
   };
 
