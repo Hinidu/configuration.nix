@@ -2,8 +2,10 @@
 # sessions to show and how to mark them. The input of every filter here is the
 # array of state.json documents the Claude daemon keeps in ~/.claude/jobs/<id>/.
 
-# How long a finished session stays visible
-def recentSeconds: 86400;
+# How long a finished session stays visible: four days, so that Friday's
+# sessions are still there all Monday; maxVisibleSessions keeps old ones from
+# crowding the bar on weekdays
+def recentSeconds: 4 * 86400;
 
 # At most this many sessions are shown: as many as M-s <number> in xmonad
 # has numbers for
