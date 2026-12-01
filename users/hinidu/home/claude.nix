@@ -197,7 +197,10 @@ in
           "~/.docker"
           "~/.kube"
           "~/.aws"
-        ] ++ [
+        ] ++ lib.optional onWorkLaptop
+          # GitLab PAT of the gta trunk wrapper (fish.nix)
+          "Read(~/.config/gta/**)"
+        ++ [
           "Read(~/.claude/.credentials.json)"
           # The Bitwarden vault (rbw.nix): while its agent is unlocked,
           # `rbw get` hands out any secret without asking
