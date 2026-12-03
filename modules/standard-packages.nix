@@ -30,6 +30,7 @@
     elixir-ls
     elmPackages.elm
     erlang_27
+    exiftool
     f2fs-tools
     f3
     ffmpeg
