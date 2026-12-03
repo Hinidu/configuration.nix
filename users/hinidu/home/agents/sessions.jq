@@ -56,10 +56,12 @@ def actualState:
   end;
 
 # The most relevant ones: waiting for you first, then working and scheduled,
-# then finished, each the most recently updated first
+# then finished, each the most recently changed first. By the same time the
+# age is shown from: a finished session's updatedAt keeps moving without its
+# state changing (e.g. while it watches a published artifact).
 def visibleSessions:
   map(actualState | select(.state != "done" or isRecentlyFinished))
-  | sort_by(priority, -(.updatedAt | epochSeconds))
+  | sort_by(priority, -stateSince)
   | .[0:maxVisibleSessions];
 
 # Nerd Font icon and Solarized color of a state (hand, hourglass, clock, check). An unknown state gets a
