@@ -20,5 +20,9 @@
     ./zed.nix
   ];
 
+  # Self-updating binaries that must stay writable outside the Nix store,
+  # e.g. mcc (one-cloud CLI), which replaces itself on launch.
+  home.sessionPath = [ "$HOME/.local/bin" ];
+
   home.stateVersion = "26.05";
 }
