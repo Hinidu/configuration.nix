@@ -126,7 +126,7 @@ in
       enable = true;
       enableContribAndExtras = true;
       config = builtins.replaceStrings
-        [ "@underlineWidth@" "@projects@" "@promptFont@" "@promptHeight@" "@background@" "@backgroundHighlight@" "@emphasis@" "@green@" "@xmobarAfterAudio@" ]
+        [ "@underlineWidth@" "@projects@" "@promptFont@" "@promptHeight@" "@background@" "@backgroundHighlight@" "@emphasis@" "@green@" "@xmobarAfterAudio@" "@hasWorkAccount@" ]
         [
           (toString bars.underlineWidth)
           haskellProjects
@@ -137,6 +137,9 @@ in
           colors.emphasis
           colors.green
           "${xmobarAfterAudio}"
+          # M-s w/p <number>: claude-on and the VK proxy settings it switches
+          # to are only on the work laptop (users/hinidu/home/claude.nix)
+          (if config.networking.hostName == "vk-laptop" then "True" else "False")
         ]
         (builtins.readFile ./xmonad.hs);
     };

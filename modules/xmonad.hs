@@ -188,8 +188,19 @@ focusAgent number = do
         ["workspace", name] | name `elem` workspaces' -> windows (W.view name)
         _ -> error ("agents-focus-window printed something unexpected: " ++ show output)
 
+-- Only on the work laptop, where claude-on exists (agents.nix)
+hasWorkAccount = @hasWorkAccount@
+
 keysP' =
     [ ("M-s " ++ show number, focusAgent number) | number <- [1 .. 9 :: Int] ] ++
+    -- Continue the Claude Code session with this number on the work proxy or
+    -- the personal subscription (when the proxy's daily limit is spent);
+    -- claude-on tells how it went in a notification
+    [ ("M-s " ++ key ++ " " ++ show number, spawn ("claude-on " ++ account ++ " " ++ show number))
+    | hasWorkAccount
+    , (key, account) <- [("w", "work"), ("p", "personal")]
+    , number <- [1 .. 9 :: Int]
+    ] ++
     [ ("M-g", switchProjectPrompt projectPrompt')
     , ("M-S-g", shiftToProjectPrompt projectPrompt')
     , ("M-x c", spawn "google-chrome-stable")
