@@ -51,9 +51,9 @@ let
   # work <number>` takes it back to the proxy); M-s p/w <number> in xmonad.
   # A session remembers the flags it was dispatched with (respawnFlags in its
   # job's state.json), so reopening it from agent view would go to the proxy
-  # again; instead it's resumed with `claude --bg --resume` under the same ID
-  # and the same flags, with the proxy settings dropped or added. The
-  # transcript is shared by both accounts.
+  # again; instead it's resumed with `claude --bg --resume` with the same flags,
+  # the proxy settings dropped or added. The transcript is shared by both
+  # accounts.
   claudeOn = pkgs.writeShellApplication {
     name = "claude-on";
     # claude comes from the system PATH
@@ -97,17 +97,22 @@ let
 
       fields=$(jq -r '
         def required($field): .[$field] // error("no \($field)");
-        [required("sessionId"), required("cwd"), required("state"), .name // .daemonShort] | @tsv
+        [required("sessionId"), required("cwd"), required("state"), .name // ""] | @tsv
       ' "$state_file" 2>&1) || fail "$state_file: $fields"
       IFS=$'\t' read -r session_id session_cwd session_state session_name <<< "$fields"
+      display_name=''${session_name:-$job_id}
       saved_flags=$(jq -c '.respawnFlags // error("no respawnFlags")' "$state_file" 2>&1) \
         || fail "$state_file: $saved_flags"
       mapfile -t dispatch_flags < <(jq -r '.[]' <<< "$saved_flags")
 
-      # The proxy settings come back only for work, the rest stays as dispatched
+      # The proxy settings come back only for work, the rest stays as dispatched.
+      # A copy (see below) would get a name of its own: it keeps the old one
       launch_flags=()
       if [[ $account == work ]]; then
         launch_flags+=(--settings ${workSettings})
+      fi
+      if [[ -n $session_name ]]; then
+        launch_flags+=(--name "$session_name")
       fi
       for ((flag_index = 0; flag_index < ''${#dispatch_flags[@]}; flag_index++)); do
         flag=''${dispatch_flags[flag_index]}
@@ -124,11 +129,43 @@ let
         *) stop_output=$(claude stop "$job_id" 2>&1) || fail "claude stop $job_id: $stop_output" ;;
       esac
 
+      list_jobs() { find "$jobs_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+      jobs_dir="${claudeDir}/jobs"
+      jobs_before=$(list_jobs)
+
       cd "$session_cwd"
       resume_output=$(claude --bg --resume "$session_id" "''${launch_flags[@]}" 2>&1) \
         || fail "claude --bg --resume $session_id: $resume_output"
       echo "$resume_output"
-      notify "«$session_name» переведена на $account_title"
+
+      # A session the daemon still holds, even a finished one, isn't resumed
+      # under its own ID: a copy with the whole conversation starts under a new
+      # one, and the old session would stay on the agents bar. So the old one
+      # goes once there's exactly one new session in its directory (its
+      # transcript stays in ~/.claude/projects); no new one means it was
+      # resumed in place
+      mapfile -t new_jobs < <(comm -13 <(echo "$jobs_before") <(list_jobs))
+      copy_jobs=()
+      for new_job in "''${new_jobs[@]}"; do
+        # The daemon may not have written it yet
+        for _ in $(seq 30); do
+          [[ -s $jobs_dir/$new_job/state.json ]] && break
+          sleep 0.1
+        done
+        new_cwd=$(jq -r '.cwd // empty' "$jobs_dir/$new_job/state.json" 2>/dev/null || true)
+        if [[ $new_cwd == "$session_cwd" ]]; then
+          copy_jobs+=("$new_job")
+        fi
+      done
+      case ''${#copy_jobs[@]} in
+        0) ;;
+        1)
+          remove_output=$(claude rm "$job_id" 2>&1) \
+            || fail "«$display_name» переведена на $account_title как ''${copy_jobs[0]}, но claude rm $job_id не удалось: $remove_output"
+          ;;
+        *) fail "«$display_name» переведена на $account_title, но новых сессий в $session_cwd несколько (''${copy_jobs[*]}): старую $job_id удали сам" ;;
+      esac
+      notify "«$display_name» переведена на $account_title"
     '';
   };
 
