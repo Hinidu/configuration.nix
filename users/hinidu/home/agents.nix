@@ -46,6 +46,92 @@ let
     '';
   };
 
+  # `claude-on personal <number>`: continues a background session on the
+  # personal subscription once the VK proxy's daily limit is spent (`claude-on
+  # work <number>` takes it back to the proxy); M-s p/w <number> in xmonad.
+  # A session remembers the flags it was dispatched with (respawnFlags in its
+  # job's state.json), so reopening it from agent view would go to the proxy
+  # again; instead it's resumed with `claude --bg --resume` under the same ID
+  # and the same flags, with the proxy settings dropped or added. The
+  # transcript is shared by both accounts.
+  claudeOn = pkgs.writeShellApplication {
+    name = "claude-on";
+    # claude comes from the system PATH
+    runtimeInputs = [ readStates ] ++ (with pkgs; [ coreutils jq libnotify ]);
+    text = ''
+      # Run from an xmonad hotkey there's no terminal to read: the result and
+      # errors go to a notification too, like agents-focus-window's
+      notify() {
+        if [[ ! -t 2 ]]; then
+          notify-send --expire-time=4000 "Агенты" "$1"
+        fi
+      }
+      fail() {
+        echo "claude-on: $1" >&2
+        notify "$1"
+        exit 1
+      }
+
+      usage="usage: claude-on personal|work <номер на панели агентов | id сессии>"
+      [[ $# -eq 2 ]] || fail "$usage"
+      account=$1
+      requested_session=$2
+      case $account in
+        personal) account_title="личную подписку" ;;
+        work) account_title="корпоративный прокси" ;;
+        *) fail "$usage" ;;
+      esac
+
+      # A number is the one on the agents bar and panel, as M-s <number> takes
+      # it; anything else is the id `claude agents` shows (or the full session
+      # id, which starts with it)
+      if [[ $requested_session =~ ^[1-9]$ ]]; then
+        job_id=$(agents-read-states ${filters}/select.jq \
+          --argjson number "$requested_session" --slurpfile projects ${projects} | cut -f1)
+        [[ -n $job_id ]] || fail "Нет сессии с номером $requested_session"
+      else
+        job_id=''${requested_session:0:8}
+      fi
+      state_file="${claudeDir}/jobs/$job_id/state.json"
+      [[ -r $state_file ]] || fail "Нет фоновой сессии $requested_session ($state_file)"
+
+      fields=$(jq -r '
+        def required($field): .[$field] // error("no \($field)");
+        [required("sessionId"), required("cwd"), required("state"), .name // .daemonShort] | @tsv
+      ' "$state_file" 2>&1) || fail "$state_file: $fields"
+      IFS=$'\t' read -r session_id session_cwd session_state session_name <<< "$fields"
+      saved_flags=$(jq -c '.respawnFlags // error("no respawnFlags")' "$state_file" 2>&1) \
+        || fail "$state_file: $saved_flags"
+      mapfile -t dispatch_flags < <(jq -r '.[]' <<< "$saved_flags")
+
+      # The proxy settings come back only for work, the rest stays as dispatched
+      launch_flags=()
+      if [[ $account == work ]]; then
+        launch_flags+=(--settings ${workSettings})
+      fi
+      for ((flag_index = 0; flag_index < ''${#dispatch_flags[@]}; flag_index++)); do
+        flag=''${dispatch_flags[flag_index]}
+        if [[ $flag == --settings ]]; then
+          flag_index=$((flag_index + 1))
+        elif [[ $flag != --settings=* ]]; then
+          launch_flags+=("$flag")
+        fi
+      done
+
+      # A session still alive (waiting at the limit) would be resumed as a copy
+      case $session_state in
+        done | stopped | failed) ;;
+        *) stop_output=$(claude stop "$job_id" 2>&1) || fail "claude stop $job_id: $stop_output" ;;
+      esac
+
+      cd "$session_cwd"
+      resume_output=$(claude --bg --resume "$session_id" "''${launch_flags[@]}" 2>&1) \
+        || fail "claude --bg --resume $session_id: $resume_output"
+      echo "$resume_output"
+      notify "«$session_name» переведена на $account_title"
+    '';
+  };
+
   readStates = pkgs.writeShellApplication {
     name = "agents-read-states";
     runtimeInputs = with pkgs; [ coreutils gnugrep jq xdotool ];
@@ -165,7 +251,9 @@ let
   };
 in
 {
-  home.packages = [ agentsPanel claudeAgentsHere focusWindow ];
+  # claude-on only where the VK proxy settings it switches are declared
+  home.packages = [ agentsPanel claudeAgentsHere focusWindow ]
+    ++ pkgs.lib.optional (declared workSettings) claudeOn;
 
   # Started by xmonad as a second status bar, right below the main one
   xdg.configFile."xmobar/agents.xmobarrc".text = ''
