@@ -133,4 +133,11 @@
   services.unclutter.enable = true;
 
   virtualisation.docker.enable = true;
+  # Builds leave stopped containers, images and build cache behind, which
+  # took ~100G before this was turned on; whatever was used in the last week
+  # stays, so the current project doesn't pull and rebuild everything again
+  virtualisation.docker.autoPrune = {
+    enable = true;
+    flags = [ "--all" "--filter" "until=168h" ];
+  };
 }

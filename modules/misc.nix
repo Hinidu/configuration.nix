@@ -17,6 +17,12 @@
   # them again even when only one line of the config changed
   nix.settings.keep-outputs = true;
   boot.loader.systemd-boot.configurationLimit = 10;
+  # Hard-links identical files in the store on a timer, unlike
+  # auto-optimise-store, which slows down every build doing the same
+  nix.optimise.automatic = true;
+
+  # journald's default cap is 10% of the file system, up to 4G
+  services.journald.extraConfig = "SystemMaxUse=1G";
 
   # nixpkgs and home-manager are inputs of flake.nix instead of channels; NixOS
   # points NIX_PATH (<nixpkgs>, nix-shell -p) at the same nixpkgs by itself
