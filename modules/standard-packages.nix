@@ -75,6 +75,8 @@
         pytest
         pyyaml
         requests
+        tree-sitter
+        tree-sitter-language-pack
         whatthepatch
         xlrd
       ]
