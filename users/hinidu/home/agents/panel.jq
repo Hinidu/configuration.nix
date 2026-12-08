@@ -92,14 +92,22 @@ def render($number):
 
 def count($state): map(select(.state == $state)) | length;
 
+# Every line starts with the number of its session and a tab, or just a tab
+# for the header and the blank lines: agents-panel-text keeps the numbers for
+# a click on a line to find its session and gives conky the rest
+def ofSession($number): map("\($number)\t" + .);
+def ofNoSession: map("\t" + .);
+
 sessions::visibleSessions
-| [ "${font1}Агенты${font}${alignr}"
-    + ([ (("\uf256" | icon) + " \(count("blocked"))" | color("#DC322F")),
-         (("\uf252" | icon) + " \(count("working"))" | color("#B58900")),
-         (("\uf017" | icon) + " \(count("scheduled"))" | color("#268BD2")),
-         (("\uf00c" | icon) + " \(count("done"))" | color("#859900")) ] | join("  ")),
-    "" ]
-  + (if length == 0 then ["агенты отдыхают" | ageColor]
-     else to_entries | map(.key as $index | .value | render($index + 1) + [""]) | add
+| ([ "${font1}Агенты${font}${alignr}"
+     + ([ (("" | icon) + " \(count("blocked"))" | color("#DC322F")),
+          (("" | icon) + " \(count("working"))" | color("#B58900")),
+          (("" | icon) + " \(count("scheduled"))" | color("#268BD2")),
+          (("" | icon) + " \(count("done"))" | color("#859900")) ] | join("  ")),
+     "" ] | ofNoSession)
+  + (if length == 0 then ["агенты отдыхают" | ageColor] | ofNoSession
+     else to_entries
+       | map((.key + 1) as $number | (.value | render($number) | ofSession($number)) + ([""] | ofNoSession))
+       | add
      end)
 | join("\n")

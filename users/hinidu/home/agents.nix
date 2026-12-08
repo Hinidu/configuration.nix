@@ -213,17 +213,55 @@ let
   # of the extra ascent of the icon font each time (FiraCode's ascent is 1.1 em)
   panelIconShift = conkyPixels ((panelIconPixels - panelFontPixels) * 1.1 / 2);
 
+  # Every line of the panel is as high as the main font, whatever fonts it
+  # mixes (the icon shifts above keep it so): the ascent plus the descent of
+  # FiraCode (1800 and 600 of 1950 units in its hhea table), each rounded up
+  # by FreeType. The text starts right below the margin.
+  panelLineHeight = builtins.ceil (panelFontPixels * 1800 / 1950.0)
+    + builtins.ceil (panelFontPixels * 600 / 1950.0);
+
+  # Which session each line of the shown text belongs to, one number (or an
+  # empty line) per line, for a click on the panel to find its session
+  panelRows = "\${XDG_RUNTIME_DIR:?}/agents-panel-rows";
+
   # The panel's text. conky cuts an exec command at about 255 characters, and
   # with the store paths and all the arguments this one is longer, so conky
-  # gets only the short path of this script
+  # gets only the short path of this script. panel.jq puts the session number
+  # and a tab in front of every line; they go to $panelRows, written whole
+  # before it replaces the old one, the rest of the line goes to conky. A line
+  # without a tab is read-states' own message about unreadable files.
   panelText = pkgs.writeShellScript "agents-panel-text" ''
-    exec ${pkgs.lib.getExe readStates} ${filters}/panel.jq \
+    set -euo pipefail
+    rows=${panelRows}
+    ${pkgs.lib.getExe readStates} ${filters}/panel.jq \
       --argjson columns ${toString panelColumns} \
       --argjson columnWidth ${toString panelColumnWidth} \
       --argjson gotoOrigin ${toString panelGotoOrigin} \
       --argjson iconShift ${toString panelIconShift} \
-      ${jqColorArgs}
+      ${jqColorArgs} \
+      | ${pkgs.lib.getExe pkgs.gawk} -v rows="$rows.new" '{
+          tab = index($0, "\t")
+          print (tab ? substr($0, 1, tab - 1) : "") > rows
+          print (tab ? substr($0, tab + 1) : $0)
+        }'
+    mv "$rows.new" "$rows"
   '';
+
+  # A click on the panel, y pixels from the top of its window: prints the
+  # number of the session on that line, nothing if the line isn't a session's
+  # (the header, a gap, below the text) or the panel hasn't shown anything yet
+  panelSession = pkgs.writeShellApplication {
+    name = "agents-panel-session";
+    runtimeInputs = with pkgs; [ coreutils gnused ];
+    text = ''
+      y=$1
+      rows=${panelRows}
+      [[ -r $rows ]] || exit 0
+      (( y >= ${toString panelMarginReal} )) || exit 0
+      line=$(( (y - ${toString panelMarginReal}) / ${toString panelLineHeight} + 1 ))
+      sed -n "''${line}p" "$rows"
+    '';
+  };
 
   # Which xmonad workspace a session's window goes to, by its directory
   projects = pkgs.writeText "agents-projects.json" (builtins.toJSON osConfig.desktop.projects);
@@ -289,7 +327,7 @@ let
 in
 {
   # claude-on only where the VK proxy settings it switches are declared
-  home.packages = [ agentsPanel claudeAgentsHere focusWindow ]
+  home.packages = [ agentsPanel claudeAgentsHere focusWindow panelSession ]
     ++ pkgs.lib.optional (declared workSettings) claudeOn;
 
   # Started by xmonad as a second status bar, right below the main one

@@ -17,6 +17,7 @@ import XMonad.Util.Run (runProcessWithInput)
 import qualified XMonad.StackSet as W
 import Data.List (isPrefixOf)
 import Data.Maybe (isJust)
+import Data.Monoid (All (..))
 import Text.Read (readMaybe)
 
 import Graphics.X11.ExtraTypes.XF86
@@ -43,6 +44,7 @@ myConfig = withSB (xmobar' <> xmobarAgents)
     , layoutHook        = layoutHook'
     , startupHook       = startupHook'
     , manageHook        = manageHook' <+> manageHook def
+    , handleEventHook   = agentsPanelClick
     , modMask           = modMask'
     , focusFollowsMouse = False
     }
@@ -116,6 +118,10 @@ startupHook' = spawn "agents-panel start"
 
 manageHook' = composeAll
     [ className =? "slack"                --> doShift "im"
+    -- The agents panel (conky, a dock xmonad doesn't manage) doesn't take
+    -- clicks itself: xmonad listens for them on its window, see
+    -- agentsPanelClick. Also run for the panel already shown on restart.
+    , className =? agentsPanelClass       --> (ask >>= liftX . listenForClicks >> mempty)
     , className =? "google-chrome-stable" --> doShift "web"
     , className =? "Unity"                --> doShift "work"
     -- A window whose instance name is "workspace-<name>" goes to that
@@ -187,6 +193,33 @@ focusAgent number = do
         ["window", windowId] | Just window <- readMaybe windowId -> windows (W.focusWindow window)
         ["workspace", name] | name `elem` workspaces' -> windows (W.view name)
         _ -> error ("agents-focus-window printed something unexpected: " ++ show output)
+
+-- The window class of the agents panel (own_window_class in agents.nix)
+agentsPanelClass = "AgentsPanel"
+
+-- Adds button presses to the events xmonad gets from the window, keeping the
+-- ones ManageDocks asks for. conky 1.22's own mouse hook never gets a press
+-- here, so nobody else selects them.
+listenForClicks window = withDisplay $ \display ->
+    withWindowAttributes display window $ \attributes ->
+        io $ selectInput display window (wa_your_event_mask attributes .|. buttonPressMask)
+
+-- A left click on a session's line of the agents panel jumps to it like
+-- M-s <number>; agents-panel-session tells the number from the height of the
+-- click and prints nothing off the sessions' lines. The click is xmonad's
+-- alone: All False keeps its default handling (focusing the clicked window)
+-- away from the panel.
+agentsPanelClick ButtonEvent { ev_event_type = eventType, ev_window = window, ev_button = button, ev_y = y }
+    | eventType == buttonPress && button == button1 = do
+        isPanel <- runQuery (className =? agentsPanelClass) window
+        if not isPanel then return (All True) else do
+            output <- runProcessWithInput "agents-panel-session" [show y] ""
+            case words output of
+                [] -> return ()
+                [numberText] | Just number <- (readMaybe numberText :: Maybe Int) -> focusAgent number
+                _ -> error ("agents-panel-session printed something unexpected: " ++ show output)
+            return (All False)
+agentsPanelClick _ = return (All True)
 
 -- Only on the work laptop, where claude-on exists (agents.nix)
 hasWorkAccount = @hasWorkAccount@
