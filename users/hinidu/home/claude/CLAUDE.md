@@ -81,3 +81,12 @@ By default, work directly in the current working copy. Switch to a worktree
 myself. If you think isolation is really justified here (for example, my
 uncommitted work could be damaged or another agent is working in parallel),
 briefly explain why and ask for permission before creating a worktree.
+
+## Status markers
+
+Use a `needs input:` line only when something is required from me (a
+decision, an action, access, an "ok"). Never use it just to close a turn,
+and never write "needs input: nothing needed". If you are only waiting for
+something of your own (a background check, a timer, someone else's reply),
+say that you are waiting, without any marker. `result:` is only for a task
+that is done and verified.
