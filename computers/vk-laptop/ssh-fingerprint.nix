@@ -84,5 +84,18 @@ in
   # session instead of asking for the passphrase again every hour
   programs.ssh.agentTimeout = null;
 
-  home-manager.users.hinidu.programs.ssh.settings."*".AddKeysToAgent = "confirm";
+  home-manager.users.hinidu.programs.ssh.settings = {
+    "*".AddKeysToAgent = "confirm";
+    # One git operation in an LFS repo opens several SSH connections (git
+    # itself, git-lfs-authenticate, the pre-push hook), each a signature and a
+    # finger. The first connection becomes a master, the next ones run through
+    # it without the agent; it lingers 5 minutes after the last of them. Until
+    # then any of my processes can reach this host through the master's socket
+    # without a finger: the trade-off is scoped to this host only
+    "gitlab.corp.mail.ru" = {
+      ControlMaster = "auto";
+      ControlPath = "\${XDG_RUNTIME_DIR}/ssh-control-%C";
+      ControlPersist = "5m";
+    };
+  };
 }
