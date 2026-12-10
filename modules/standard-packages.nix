@@ -22,6 +22,7 @@
     clang
     clang-tools
     cmake
+    codex
     csharp-ls
     curl
     dmenu
