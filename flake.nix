@@ -10,6 +10,10 @@
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    codex-nix = {
+      url = "github:SecBear/codex-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Partitions, encrypts and mounts disks from their description in Nix
     # (modules/encrypted-disk.nix)
     disko = {
