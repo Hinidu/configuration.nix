@@ -4,6 +4,7 @@
   imports = [
     ./agents.nix
     ./claude.nix
+    ./codex.nix
     ./fish.nix
     ./git.nix
     ./kitty.nix

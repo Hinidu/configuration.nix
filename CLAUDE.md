@@ -1,6 +1,4 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+# Working in this repository
 
 Personal NixOS system configuration as a flake (channels disabled). nixpkgs (`nixos-26.05`) and
 home-manager (`release-26.05`, must match) are inputs of `flake.nix`, pinned in `flake.lock`:
@@ -17,9 +15,10 @@ config evaluates and see what would be built:
 nixos-rebuild dry-build
 ```
 
-- It must run outside the Bash sandbox, which has no access to the nix daemon's socket; `nix *`
-  and exactly `nixos-rebuild dry-build` are in its `excludedCommands`
-  (`users/hinidu/home/claude.nix`), so run them as commands of their own, not inside a chain.
+- Run the dry-build as a standalone command. In Claude Code, `nix *` and exactly
+  `nixos-rebuild dry-build` are in the Bash sandbox's `excludedCommands`
+  (`users/hinidu/home/claude.nix`). In Codex, request access to the Nix daemon
+  for the specific verification command if the sandbox blocks its socket.
 - A flake sees only files known to git: `git add -N` every new file, or evaluation says it doesn't
   exist.
 - Treat new evaluation warnings (renamed/obsolete options) as something to report.
