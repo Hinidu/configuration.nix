@@ -1,4 +1,4 @@
-{ config, inputs, lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   environment.systemPackages = with pkgs; [
@@ -22,7 +22,7 @@
     clang
     clang-tools
     cmake
-    inputs.codex-nix.packages.${pkgs.system}.default
+    (callPackage ../packages/codex.nix { })
     csharp-ls
     curl
     dmenu
