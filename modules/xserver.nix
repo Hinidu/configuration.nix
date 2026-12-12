@@ -29,13 +29,18 @@ let
   '';
 in
 {
-  # Codex updates the title on thread switches, including in Command Center.
-  environment.etc."codex/config.toml" = lib.mkIf config.desktop.codexPanel {
-    text = ''
-      [tui]
-      terminal_title = ["thread-id", "thread-title", "activity"]
-    '';
-  };
+  environment.etc."codex/config.toml".text = ''
+    [tui]
+    status_line = [
+      "run-state", "thread-name", "current-dir", "git-branch", "branch-changes",
+      "model-with-reasoning", "context-used", "weekly-limit", "provider",
+    ]
+    status_line_use_colors = true
+    agents_overview_grouping = "project"
+  '' + lib.optionalString config.desktop.codexPanel ''
+    # The panel uses the terminal title to locate the active thread.
+    terminal_title = ["thread-id", "thread-title", "activity"]
+  '';
 
   # Move somewhere
   services.libinput.enable = false;
