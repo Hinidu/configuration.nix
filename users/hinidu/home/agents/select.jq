@@ -1,5 +1,5 @@
-# The session with the given number ($number, from 1) as numbered on the bar
-# and the panel: its id, working directory, name and the xmonad workspace of
+# The session with the given number ($number, from 1) as numbered on
+# the panel: its id, working directory, name and the xmonad workspace of
 # its project (empty if none), separated by tabs; nothing if there's no such
 # session. $projects: [desktop.projects from modules/projects.nix], as
 # --slurpfile gives it.

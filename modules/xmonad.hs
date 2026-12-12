@@ -26,7 +26,7 @@ import Graphics.X11.ExtraTypes.XF86
 -- recompile at runtime: launch skips the recompilation logic of `xmonad`.
 main = getDirectories >>= launch myConfig
 
-myConfig = withSB (xmobar' <> xmobarAgents)
+myConfig = withSB xmobar'
     . withUrgencyHookC NoUrgencyHook urgentConfig
     -- Windows that ask for fullscreen get it (Telegram's media viewer
     -- otherwise fights the tiling layout over its size and shakes). An app's
@@ -92,10 +92,6 @@ projectPrompt' = def
 -- started once PipeWire is up, or its volume widget is stuck at N/A
 -- (modules/xserver.nix)
 xmobar' = statusBarProp "@xmobarAfterAudio@" (pure xmobarPP')
-
--- Second line below the main bar: Claude Code background sessions. It gets
--- nothing from xmonad, so it only needs to be started and stopped with it
-xmobarAgents = statusBarGeneric "xmobar ~/.config/xmobar/agents.xmobarrc" mempty
 
 xmobarPP' = xmobarPP
     -- The underline width is put in by modules/xserver.nix from the screen's dpi

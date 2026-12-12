@@ -1,7 +1,7 @@
 { config, lib, ... }:
 
-# The screen of this host and the desktop sizes derived from it: X's dpi, both
-# xmobar lines, the agents panel, the workspace underline in xmonad. A host
+# The screen of this host and the desktop sizes derived from it: X's dpi,
+# xmobar, the agents panel, the workspace underline in xmonad. A host
 # sets `display.dpi` and `display.height` in computers/<host>.nix; Home Manager
 # modules read the rest as osConfig.display.
 let
@@ -43,13 +43,11 @@ in
       type = lib.types.attrs;
       readOnly = true;
       default = {
-        # The main xmobar line, and the agents line right below it
         main = bar 10;
-        agents = bar 8;
-        # Marks the current workspace and the focused agent session
+        # Marks the current workspace
         underlineWidth = pixels 1.5;
       };
-      description = "Font sizes (pt) and heights (px) of the xmobar lines, width of their underlines (px).";
+      description = "Font size (pt), bar height (px) and workspace underline width (px) for xmobar.";
     };
   };
 }

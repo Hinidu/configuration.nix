@@ -195,13 +195,9 @@ let
   # to real pixels separately
   conkyRealPixels = units: builtins.floor (units * xDpi / 96.0 + 0.5);
   panelMarginReal = conkyRealPixels (conkyPixels panelMargin);
-  # Below both xmobar lines down to the bottom of the screen; conky counts the
-  # position from the screen top, xmonad sets no work area
-  panelTop = bars.main.height + bars.agents.height;
-  # The text area's top in conky's units, rounded up: conky can't hit every
-  # real pixel, and a panel a pixel too high covers the bottom row of the
-  # agents bar, where the focused session is underlined
-  panelGapY = builtins.ceil ((panelTop + panelMarginReal) * 96.0 / xDpi);
+  # Conky measures the text origin from the screen top. Round up so the
+  # panel starts below xmobar, including its workspace underline.
+  panelGapY = builtins.ceil ((bars.main.height + panelMarginReal) * 96.0 / xDpi);
   panelTextHeight = display.height - (conkyRealPixels panelGapY + panelMarginReal);
   # For panel.jq to put the icons and the text after them on their columns with
   # ''${goto}, which counts from the window edge, not the text area: one
@@ -329,30 +325,6 @@ in
   # claude-on only where the VK proxy settings it switches are declared
   home.packages = [ agentsPanel claudeAgentsHere focusWindow panelSession ]
     ++ pkgs.lib.optional (declared workSettings) claudeOn;
-
-  # Started by xmonad as a second status bar, right below the main one
-  xdg.configFile."xmobar/agents.xmobarrc".text = ''
-    Config { font = "FiraCode Nerd Font ${toString bars.agents.font}"
-           , dpi = ${toString xDpi}
-           -- The highlight background like the side panel: sets both apart from
-           -- the main line and the windows
-           , bgColor = "${colors.backgroundHighlight}"
-           , fgColor = "${colors.emphasis}"
-           -- Height, left/right margins, top margin = the main bar's height, bottom margin
-           , position = TopHM ${toString bars.agents.height} 0 0 ${toString bars.main.height} 0
-           , lowerOnStart = False
-           , hideOnStart = False
-           , allDesktops = True
-           , overrideRedirect = False
-           , persistent = False
-           , border = NoBorder
-           -- Every 2 seconds; the daemon updates the job states itself
-           , commands = [ Run Com "${pkgs.lib.getExe readStates}" ["${filters}/bar.jq", "--arg", "bodyColor", "${hex colors.body}", "--arg", "focusColor", "${hex colors.green}", "--argjson", "underlineWidth", "${toString bars.underlineWidth}"] "agents" 20 ]
-           , sepChar = "%"
-           , alignSep = "}{"
-           , template = " %agents% }{ "
-           }
-  '';
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {
