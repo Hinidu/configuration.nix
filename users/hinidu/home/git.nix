@@ -13,7 +13,11 @@
       alias = {
         st = "status -sb";
         lg = "log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --";
+        zd = "difftool --dir-diff --no-symlinks --tool=zed HEAD";
       };
+
+      # Git keeps the comparison directories until the diff tab closes.
+      difftool.zed.cmd = ''zeditor --wait --diff "$LOCAL" "$REMOTE"'';
 
       # Treat spaces before tabs and trailing whitespace as an error
       core.whitespace = "space-before-tab,-indent-with-non-tab,trailing-space";
