@@ -15,7 +15,12 @@ in
     shellAliases = lib.mkIf onWorkLaptop {
       gta = "$HOME/work/soap/tools/gta";
     };
-    functions.ca = {
+    functions.cn = {
+      wraps = "codex";
+      description = "Start a new Codex session";
+      body = "codex $argv";
+    };
+    functions.cr = {
       wraps = "codex resume";
       description = "Resume a Codex session";
       body = "codex resume $argv";
