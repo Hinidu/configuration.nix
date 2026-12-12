@@ -47,7 +47,7 @@ in
         # Marks the current workspace
         underlineWidth = pixels 1.5;
       };
-      description = "Font size (pt), bar height (px) and workspace underline width (px) for xmobar.";
+      description = "Font size (pt), bar and underline heights (px) in xmobar.";
     };
   };
 }

@@ -29,7 +29,7 @@ let
   '';
 in
 {
-  # Codex updates the title on thread switches, including switches within Command Center.
+  # Codex updates the title on thread switches, including in Command Center.
   environment.etc."codex/config.toml" = lib.mkIf config.desktop.codexPanel {
     text = ''
       [tui]
@@ -147,7 +147,8 @@ in
           "${xmobarAfterAudio}"
           # M-s w/p <number>: claude-on and the VK proxy settings it switches
           # to are only on the work laptop (users/hinidu/home/claude.nix)
-          (if config.networking.hostName == "vk-laptop" && !config.desktop.codexPanel then "True" else "False")
+          (if config.networking.hostName == "vk-laptop"
+            && !config.desktop.codexPanel then "True" else "False")
         ]
         (builtins.readFile ./xmonad.hs);
     };

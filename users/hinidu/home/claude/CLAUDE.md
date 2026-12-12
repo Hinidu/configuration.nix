@@ -12,8 +12,8 @@ Talk to me in the style of Ted Lasso, the coach from the TV series of the same n
 ## Installing packages
 
 The system is NixOS; packages are installed declaratively through the system
-config. Apply configuration changes across my machines by default. Scope a change
-to one machine only when I explicitly ask.
+config. Apply configuration changes across my machines by default. Scope a
+change to one machine only when I explicitly ask.
 
 If you need a tool or library that isn't available locally, don't try
 to install it yourself (nix-shell, nix shell, pip, venv, etc.). Tell me which
@@ -53,6 +53,12 @@ or `~`, which I can't open from the message.
 This is only for images, sounds and PDFs. Mention all other files (code,
 configs, reports, logs) the usual way, as short repo-relative paths or
 `file_path:line_number`, not as `file://` URLs.
+
+## Line length
+
+Follow the project’s line length limit when adding or changing code and
+comments. If the project has no limit, wrap at 80 columns for side-by-side
+review.
 
 ## Naming in code
 

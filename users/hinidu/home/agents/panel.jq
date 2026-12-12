@@ -62,12 +62,15 @@ def waitLines($glyph; $text; $maxLines):
 # big number) and their description, or the command when there is none; and
 # its cron jobs with their schedule and the start of the prompt
 def waitingLines:
-  if has("commands") then [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]]
+  if has("commands") then
+    [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]]
   elif .state != "scheduled" then []
   else
     [ .fan[]? | select(.doneAt == null)
       | (.startedAt / 1000 | sessions::ageText) as $age
-      | if $ARGS.named.taskDescriptions[.id] then waitLines(shellIcon; "\($age) · \($ARGS.named.taskDescriptions[.id])"; maxTaskLines)
+      | $ARGS.named.taskDescriptions[.id] as $description
+      | if $description then
+          waitLines(shellIcon; "\($age) · \($description)"; maxTaskLines)
         else waitLines(shellIcon; "\($age) · $ \(.label // .kind)" | sessions::truncate($columns - 6); 1)
         end
       | .[] ]
@@ -87,8 +90,10 @@ def render($number):
     + ($questionLines[0:maxQuestionLines] | map(indent + (escape | questionColor)))
     + (if ($questionLines | length) > maxQuestionLines then [indent + ("…" | questionColor)] else [] end)
     + waitingLines
-    + [ indent + (([ (if $style.known then empty else .state | tostring | escape end),
-                     ((.since // sessions::stateSince) | sessions::ageText) ] | join(" · ")) | ageColor) ]
+    + [ indent + ([
+          (if $style.known then empty else .state | tostring | escape end),
+          ((.since // sessions::stateSince) | sessions::ageText)
+        ] | join(" · ") | ageColor) ]
   | if $focused then map(focusStripe + .) else . end;
 
 def count($state): map(select(.state == $state)) | length;

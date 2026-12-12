@@ -216,7 +216,9 @@ agentsPanelClick _ = return (All True)
 hasWorkAccount = @hasWorkAccount@
 
 keysP' =
-    [ ("M-s " ++ show number, focusAgent (show number)) | number <- [1 .. 9 :: Int] ] ++
+    [ ("M-s " ++ show number, focusAgent (show number))
+    | number <- [1 .. 9 :: Int]
+    ] ++
     -- Continue the Claude Code session with this number on the work proxy or
     -- the personal subscription (when the proxy's daily limit is spent);
     -- claude-on tells how it went in a notification

@@ -10,7 +10,11 @@ import sys
 import tempfile
 import time
 
-from websocket import create_connection, WebSocketException, WebSocketTimeoutException
+from websocket import (
+    create_connection,
+    WebSocketException,
+    WebSocketTimeoutException,
+)
 
 
 class RequestError(RuntimeError):
@@ -34,7 +38,9 @@ class AppServer:
             self.pending.pop(params["requestId"], None)
         elif "id" in message and method:
             if method == "item/tool/requestUserInput":
-                preview = "\n".join(question["question"] for question in params["questions"])
+                preview = "\n".join(
+                    question["question"] for question in params["questions"]
+                )
             elif method.endswith("/requestApproval"):
                 preview = params.get("reason") or params.get("command")
             elif method == "mcpServer/elicitation/request":
@@ -47,12 +53,18 @@ class AppServer:
 
     def call(self, method, **params):
         self.request_id += 1
-        self.connection.send(json.dumps({"id": self.request_id, "method": method, "params": params}))
+        self.connection.send(json.dumps({
+            "id": self.request_id,
+            "method": method,
+            "params": params,
+        }))
         while True:
             message = self.receive()
             if "method" not in message and message.get("id") == self.request_id:
                 if "error" in message:
-                    raise RequestError(f"{method}: {message['error']['message']}")
+                    raise RequestError(
+                        f"{method}: {message['error']['message']}"
+                    )
                 return message["result"]
 
     def pages(self, method, **params):
@@ -67,8 +79,11 @@ class AppServer:
 def update_questions(questions, entry):
     if entry["type"] == "agentMessage":
         for index, question in enumerate(entry.get("questions") or []):
-            question_id = json.dumps(["request_user_input_async", entry["id"], index],
-                                     ensure_ascii=False, separators=(",", ":"))
+            question_id = json.dumps(
+                ["request_user_input_async", entry["id"], index],
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
             questions[question_id] = question["title"]
     elif entry["type"] == "userMessage":
         for part in entry["content"]:
@@ -82,17 +97,27 @@ def update_questions(questions, entry):
                     continue  # Free-form user text may quote the markup.
                 if isinstance(replies, list):
                     for reply in replies:
-                        if isinstance(reply, dict) and isinstance(reply.get("questionItemId"), str):
+                        if isinstance(reply, dict) and isinstance(
+                            reply.get("questionItemId"), str
+                        ):
                             questions.pop(reply["questionItemId"], None)
 
 
 def last_turn_questions(server, thread, history):
     thread_id = thread["id"]
     cached = history.get(thread_id, {})
-    if thread["status"]["type"] == "notLoaded" and cached.get("updated") == thread["updatedAt"]:
+    if (
+        thread["status"]["type"] == "notLoaded"
+        and cached.get("updated") == thread["updatedAt"]
+    ):
         return cached["marker"]
-    turns = server.call("thread/turns/list", threadId=thread_id, sortDirection="desc",
-                        itemsView="summary", limit=1)["data"]
+    turns = server.call(
+        "thread/turns/list",
+        threadId=thread_id,
+        sortDirection="desc",
+        itemsView="summary",
+        limit=1,
+    )["data"]
     if not turns:
         return ""
     turn = turns[0]
@@ -102,10 +127,15 @@ def last_turn_questions(server, thread, history):
             last = turn["items"][-1]
             if last["type"] == "agentMessage":
                 last_line = last["text"].rstrip().split("\n")[-1]
-                match = re.fullmatch(r"\s*(?:\*\*)?needs input:(?:\*\*)?\s*(.+)", last_line, re.I)
+                match = re.fullmatch(
+                    r"\s*(?:\*\*)?needs input:(?:\*\*)?\s*(.+)", last_line, re.I
+                )
                 marker = match[1] if match else ""
         if thread["status"]["type"] == "notLoaded":
-            history[thread_id] = {"updated": thread["updatedAt"], "marker": marker}
+            history[thread_id] = {
+                "updated": thread["updatedAt"],
+                "marker": marker,
+            }
         else:
             history.pop(thread_id, None)
         return marker
@@ -118,22 +148,37 @@ def last_turn_questions(server, thread, history):
         questions = cached["questions"].copy()
         anchor = cached.get("anchor")
         cursor = {"type": "item", "itemId": anchor} if anchor else None
-        entries = server.pages("thread/items/list", threadId=thread_id, turnId=turn["id"],
-                               cursor=cursor, limit=32, sortDirection="asc",
-                               deferOutput={"commandExecution": True, "mcpToolCall": True})
+        entries = server.pages(
+            "thread/items/list",
+            threadId=thread_id,
+            turnId=turn["id"],
+            cursor=cursor,
+            limit=32,
+            sortDirection="asc",
+            deferOutput={"commandExecution": True, "mcpToolCall": True},
+        )
         previous = None
         for record in entries:
             if previous is not None:
                 update_questions(questions, previous)
                 anchor = previous["id"]
             previous = record["item"]
-        history[thread_id] = {"turn": turn["id"], "questions": questions.copy(), "anchor": anchor}
+        history[thread_id] = {
+            "turn": turn["id"],
+            "questions": questions.copy(),
+            "anchor": anchor,
+        }
         if previous is not None:
             update_questions(questions, previous)
     else:
         questions = {}
-        full = server.call("thread/turns/list", threadId=thread_id, sortDirection="desc",
-                           itemsView="full", limit=1)["data"]
+        full = server.call(
+            "thread/turns/list",
+            threadId=thread_id,
+            sortDirection="desc",
+            itemsView="full",
+            limit=1,
+        )["data"]
         for entry in full[0]["items"] if full else []:
             update_questions(questions, entry)
     return "\n".join(questions.values())
@@ -150,7 +195,9 @@ def session_list(server, history):
     # Old live sessions can still have a running terminal or a pending question.
     missing = list(loaded - threads.keys())
     for start in range(0, len(missing), 100):
-        for thread in server.pages("thread/list", includedThreadIds=missing[start:start + 100]):
+        for thread in server.pages(
+            "thread/list", includedThreadIds=missing[start:start + 100]
+        ):
             threads[thread["id"]] = thread
 
     for thread_id in history.keys() - threads.keys():
@@ -162,17 +209,31 @@ def session_list(server, history):
         flags = thread["status"].get("activeFlags", [])
         commands = []
         question = ""
-        state = {"active": "working", "idle": "done", "notLoaded": "done"}.get(status, status)
+        state = {
+            "active": "working",
+            "idle": "done",
+            "notLoaded": "done",
+        }.get(status, status)
         try:
             if thread_id in loaded:
-                commands = [terminal["command"] for terminal in
-                            server.pages("thread/backgroundTerminals/list", threadId=thread_id)]
+                commands = [
+                    terminal["command"]
+                    for terminal in server.pages(
+                        "thread/backgroundTerminals/list", threadId=thread_id
+                    )
+                ]
             if flags:
                 state = "blocked"
-                question = "Требуется подтверждение" if "waitingOnApproval" in flags else "Ожидает ответа"
-                # The daemon replays pending requests after this response. Only
-                # attach to a live, waiting thread; all answers stay with the user.
-                server.call("thread/resume", threadId=thread_id, excludeTurns=True)
+                question = (
+                    "Требуется подтверждение"
+                    if "waitingOnApproval" in flags
+                    else "Ожидает ответа"
+                )
+                # Attaching to a waiting thread replays pending requests.
+                # Only the user answers them.
+                server.call(
+                    "thread/resume", threadId=thread_id, excludeTurns=True
+                )
                 replay.add(thread_id)
             else:
                 question = last_turn_questions(server, thread, history)
@@ -187,11 +248,20 @@ def session_list(server, history):
                 question = "Детали сессии недоступны"
         if state == "done" and thread["updatedAt"] < cutoff:
             continue
-        name = thread.get("name") or (thread["preview"].strip()[:100]) or thread_id
-        sessions.append(dict(id=thread_id, cwd=thread["cwd"], name=name, since=thread["updatedAt"],
-                             state=state, needs=question, commands=commands))
+        name = (
+            thread.get("name") or thread["preview"].strip()[:100] or thread_id
+        )
+        sessions.append(dict(
+            id=thread_id,
+            cwd=thread["cwd"],
+            name=name,
+            since=thread["updatedAt"],
+            state=state,
+            needs=question,
+            commands=commands,
+        ))
 
-    # Replay is asynchronous. Wait briefly if it didn't arrive during other RPCs.
+    # Allow time for replays that did not arrive during the other RPCs.
     deadline = time.monotonic() + 0.25
     while replay - {thread_id for thread_id, _ in server.pending.values()}:
         remaining = deadline - time.monotonic()
@@ -203,24 +273,33 @@ def session_list(server, history):
         except WebSocketTimeoutException:
             break
     for session in sessions:
-        previews = [preview for thread_id, preview in server.pending.values() if thread_id == session["id"]]
+        previews = [
+            preview for thread_id, preview in server.pending.values()
+            if thread_id == session["id"]
+        ]
         if previews and session["id"] in replay:
             session["needs"] = "\n".join(previews)
     priority = {"blocked": 0, "working": 1, "scheduled": 1, "done": 2}
-    sessions.sort(key=lambda session: (priority.get(session["state"], 1), -session["since"], session["id"]))
+    sessions.sort(key=lambda session: (
+        priority.get(session["state"], 1), -session["since"], session["id"]
+    ))
     return sessions[:9], loaded
 
 
 def xdotool(*args):
-    return subprocess.run(["xdotool", *args], capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["xdotool", *args], capture_output=True, text=True
+    ).stdout.strip()
 
 
 def title_matches(title, thread_id, ambiguous):
-    # Codex 0.177.1 truncates the thread-id title component to 29 characters + "...".
+    # Codex 0.177.1 shows the first 29 ID characters followed by "...".
     prefix = thread_id[:29]
     title = re.sub(r"^(?:● )?\[ [!.] \] Action Required \| ", "", title)
     first_part = title.split(" ", 1)[0]
-    return first_part == thread_id or (prefix not in ambiguous and first_part == prefix + "...")
+    return first_part == thread_id or (
+        prefix not in ambiguous and first_part == prefix + "..."
+    )
 
 
 def load_snapshot():
@@ -239,7 +318,12 @@ def render(filters, *format_args):
         with socket.socket(socket.AF_UNIX) as transport:
             transport.settimeout(3)
             transport.connect(str(control))
-            connection = create_connection("ws://localhost/", socket=transport, timeout=3, suppress_origin=True)
+            connection = create_connection(
+                "ws://localhost/",
+                socket=transport,
+                timeout=3,
+                suppress_origin=True,
+            )
             try:
                 sessions, loaded = session_list(AppServer(connection), history)
             finally:
@@ -257,21 +341,38 @@ def render(filters, *format_args):
                 snapshot["ambiguous"].append(prefix)
             prefixes.add(prefix)
         window = xdotool("getwindowfocus")
-        title = xdotool("getwindowname", window) if window and xdotool("getwindowclassname", window) == "kitty" else ""
+        title = (
+            xdotool("getwindowname", window)
+            if window and xdotool("getwindowclassname", window) == "kitty"
+            else ""
+        )
         for session in sessions:
-            session["focused"] = title_matches(title, session["id"], snapshot["ambiguous"])
-            snapshot["sessions"].append({"id": session["id"], "cwd": session["cwd"]})
-        rendered = subprocess.run(["jq", "-r", "-L", filters, *format_args, "-f", str(Path(filters) / "panel.jq")],
-                                  input=json.dumps({"sessions": sessions}), text=True, capture_output=True)
+            session["focused"] = title_matches(
+                title, session["id"], snapshot["ambiguous"]
+            )
+            snapshot["sessions"].append({
+                "id": session["id"], "cwd": session["cwd"]
+            })
+        rendered = subprocess.run(
+            ["jq", "-r", "-L", filters, *format_args,
+             "-f", str(Path(filters) / "panel.jq")],
+            input=json.dumps({"sessions": sessions}),
+            text=True,
+            capture_output=True,
+        )
         if rendered.returncode:
             raise RuntimeError(rendered.stderr)
         lines = []
         for line in rendered.stdout.rstrip("\n").split("\n"):
             number, text = line.split("\t", 1)
-            snapshot["rows"].append(sessions[int(number) - 1]["id"] if number else None)
+            snapshot["rows"].append(
+                sessions[int(number) - 1]["id"] if number else None
+            )
             lines.append(text)
         output = "\n".join(lines)
-    with tempfile.NamedTemporaryFile(mode="w", dir=snapshot_path.parent, delete=False) as pending:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=snapshot_path.parent, delete=False
+    ) as pending:
         json.dump(snapshot, pending)
     os.replace(pending.name, snapshot_path)
     print(output)
@@ -284,11 +385,18 @@ def focus(snapshot, projects_file, target):
     else:
         selected = [session for session in sessions if session["id"] == target]
     if not selected:
-        subprocess.run(["notify-send", "--expire-time=4000", "Codex", "Сессия отсутствует на панели"])
+        subprocess.run([
+            "notify-send", "--expire-time=4000", "Codex",
+            "Сессия отсутствует на панели",
+        ])
         return
     session = selected[0]
     for window in xdotool("search", "--class", "^kitty$").splitlines():
-        if title_matches(xdotool("getwindowname", window), session["id"], snapshot["ambiguous"]):
+        if title_matches(
+            xdotool("getwindowname", window),
+            session["id"],
+            snapshot["ambiguous"],
+        ):
             print("window", window)
             return
     cwd = Path(session["cwd"])
@@ -300,9 +408,14 @@ def focus(snapshot, projects_file, target):
                 matches.append((len(path.parts), project["name"]))
     workspace = max(matches)[1] if matches else None
     options = ["--name", "workspace-" + workspace] if workspace else []
-    subprocess.Popen(["kitty", *options, "--directory", str(cwd), "codex", "resume", session["id"]],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+    subprocess.Popen(
+        ["kitty", *options, "--directory", str(cwd),
+         "codex", "resume", session["id"]],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     if workspace:
         print("workspace", workspace)
 

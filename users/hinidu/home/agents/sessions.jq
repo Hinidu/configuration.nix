@@ -23,7 +23,8 @@ def sessionName: .name // .daemonShort;
 # "✳ name"). The same match as agents-focus-window uses to find the window.
 def isFocused:
   sessionName as $name
-  | ($ARGS.named.focusedTitle // "") == $name or (($ARGS.named.focusedTitle // "") | endswith(" " + $name));
+  | ($ARGS.named.focusedTitle // "") as $title
+  | $title == $name or ($title | endswith(" " + $name));
 
 # When the session last changed its state as far as you're concerned
 def stateSince:

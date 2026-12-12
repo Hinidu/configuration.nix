@@ -15,7 +15,7 @@ let
 
   filters = ./agents;
 
-  # `claude agents` for the directory selected by agents-focus-window (M-s <number>).
+  # `claude agents` for the directory selected by M-s <number>.
   # Project settings aren't inherited from parent folders,
   # so under ~/work the VK proxy settings and MCP servers are passed
   # explicitly; `claude agents` hands them to every session it dispatches.
@@ -192,7 +192,8 @@ let
   panelMarginReal = conkyRealPixels (conkyPixels panelMargin);
   # Conky measures the text origin from the screen top. Round up so the
   # panel starts below xmobar, including its workspace underline.
-  panelGapY = builtins.ceil ((bars.main.height + panelMarginReal) * 96.0 / xDpi);
+  panelGapY =
+    builtins.ceil ((bars.main.height + panelMarginReal) * 96.0 / xDpi);
   panelTextHeight = display.height - (conkyRealPixels panelGapY + panelMarginReal);
   # For panel.jq to put the icons and the text after them on their columns with
   # ''${goto}, which counts from the window edge, not the text area: one
@@ -222,7 +223,9 @@ let
     --argjson gotoOrigin ${toString panelGotoOrigin} \
     --argjson iconShift ${toString panelIconShift} \
     ${jqColorArgs}'';
-  panelPython = pkgs.python3.withPackages (packages: [ packages.websocket-client ]);
+  panelPython = pkgs.python3.withPackages (packages: [
+    packages.websocket-client
+  ]);
   codexPanel = pkgs.writeShellApplication {
     name = "codex-panel";
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
@@ -252,7 +255,9 @@ let
       y=$1
       (( y >= ${toString panelMarginReal} )) || exit 0
       line=$(( (y - ${toString panelMarginReal}) / ${toString panelLineHeight} + 1 ))
-      ${if useCodex then ''exec ${pkgs.lib.getExe codexPanel} row "$line"'' else ''
+      ${if useCodex
+        then ''exec ${pkgs.lib.getExe codexPanel} row "$line"''
+        else ''
         rows=${panelRows}
         [[ -r $rows ]] || exit 0
         sed -n "''${line}p" "$rows"
@@ -268,9 +273,15 @@ let
   focusWindow = pkgs.writeShellApplication {
     name = "agents-focus-window";
     # kitty comes from the system PATH
-    runtimeInputs = pkgs.lib.optionals (!useCodex) [ readStates claudeAgentsHere ] ++ (with pkgs; [ xdotool libnotify util-linux ]);
-    text = if useCodex then ''exec ${pkgs.lib.getExe codexPanel} focus ${projects} "$1"''
-      else "filters=${filters}\nprojects=${projects}\n" + builtins.readFile ./agents/focus-window.sh;
+    runtimeInputs =
+      pkgs.lib.optionals (!useCodex) [ readStates claudeAgentsHere ]
+      ++ (with pkgs; [ xdotool libnotify util-linux ]);
+    text =
+      if useCodex then
+        ''exec ${pkgs.lib.getExe codexPanel} focus ${projects} "$1"''
+      else
+        "filters=${filters}\nprojects=${projects}\n"
+        + builtins.readFile ./agents/focus-window.sh;
   };
 
   panelConfig = "${config.xdg.configHome}/conky/agents-panel.conf";
