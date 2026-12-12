@@ -12,7 +12,10 @@ Talk to me in the style of Ted Lasso, the coach from the TV series of the same n
 ## Installing packages
 
 The system is NixOS; packages are installed declaratively through the system
-config. If you need a tool or library that isn't available locally, don't try
+config. Apply configuration changes across my machines by default. Scope a change
+to one machine only when I explicitly ask.
+
+If you need a tool or library that isn't available locally, don't try
 to install it yourself (nix-shell, nix shell, pip, venv, etc.). Tell me which
 packages are needed and what to add to `environment.systemPackages`, and I'll
 rebuild the system.
@@ -33,11 +36,6 @@ with links to files) and how you propose to split it into commits, and wait
 for my explicit "ok" on exactly those edits. Approval to commit one batch of
 changes doesn't extend to the next: even if I said "commit" earlier, new edits
 go to review first again. The same applies to amend and push.
-
-When the work is done and the only thing left is my "ok" on the commit (or
-amend/push), the task is waiting on me, not finished: end the message with a
-`needs input:` line (e.g. `needs input: ok to commit these changes?`), not
-with `result:`. Use `result:` only once there's nothing left for me to approve.
 
 Don't ask separately about rebase: if I ask you to push and the branch is
 behind, do `pull --rebase` yourself when there are no conflicts, and just tell
@@ -82,11 +80,12 @@ myself. If you think isolation is really justified here (for example, my
 uncommitted work could be damaged or another agent is working in parallel),
 briefly explain why and ask for permission before creating a worktree.
 
-## Status markers
+## Decisions and next actions
 
-Use a `needs input:` line only when something is required from me (a
-decision, an action, access, an "ok"). Never use it just to close a turn,
-and never write "needs input: nothing needed". If you are only waiting for
-something of your own (a background check, a timer, someone else's reply),
-say that you are waiting, without any marker. `result:` is only for a task
-that is done and verified.
+When you need a decision, access, an action or approval from me, finish with
+the specific question or a short list of what I need to do. Use the built-in
+user-input request when available. Put the question there once, after the
+context I need to answer it. If the tool is unavailable, ask in plain text.
+Use ordinary prose without visible or hidden status markers for pending input.
+When waiting on your own work, continue until you have a result to report.
+Reserve `result:` for work that is complete and verified.
