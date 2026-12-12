@@ -42,6 +42,8 @@
     acAdapter = "AC0";
   };
 
+  desktop.codexPanel = true;
+
   # xmonad workspaces, M-1… in this order (modules/projects.nix)
   desktop.projects = [
     { name = "im"; }

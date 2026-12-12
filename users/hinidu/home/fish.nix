@@ -16,12 +16,9 @@ in
       gta = "$HOME/work/soap/tools/gta";
     };
     functions.ca = {
-      wraps = "claude agents";
-      description = "claude agents for the current directory";
-      # The ~/work settings are added by claude-agents-here (agents.nix)
-      body = ''
-        claude-agents-here $argv
-      '';
+      wraps = "codex resume";
+      description = "Resume a Codex session";
+      body = "codex resume $argv";
     };
   };
 }

@@ -108,7 +108,7 @@ layoutHook' = smartBorders $ avoidStruts
     $ onWorkspaces ["im", "web"] (Full ||| Grid)
     $ Grid ||| Full ||| layoutHook def
 
--- Claude Code sessions side panel (conky); doesn't start a second copy on
+-- Agent sessions side panel (conky); doesn't start a second copy on
 -- restart
 startupHook' = spawn "agents-panel start"
 
@@ -160,7 +160,7 @@ keys' =
     -- waiting for input (its Notification hook sets the urgency hint on the
     -- terminal's $WINDOWID with xdotool)
     , ((modMask', xK_u), focusUrgent)
-    -- Show or hide the Claude Code sessions side panel
+    -- Show or hide the sessions side panel
     , ((modMask', xK_a), spawn "agents-panel toggle")
     , ((0, xK_Print), screenshot "")
     , ((controlMask, xK_Print), screenshot "--select")
@@ -176,14 +176,9 @@ keys' =
     , ((modMask' .|. shiftMask, xK_m), touchpad False)
     ]
 
--- Jump to the window of the Claude Code session with this number on the agents
--- panel and bar, like M-u does for the urgent one. agents-focus-window finds
--- it by title and prints "window <id>"; a session that isn't open anywhere it
--- opens in a new kitty, and if the session belongs to a project, prints
--- "workspace <name>" to go there (the manageHook puts the window on it). It
--- tells about a missing session itself and prints nothing then.
-focusAgent number = do
-    output <- runProcessWithInput "agents-focus-window" [show number] ""
+-- Focus the session selected by its panel number or by clicking its row.
+focusAgent target = do
+    output <- runProcessWithInput "agents-focus-window" [target] ""
     case words output of
         [] -> return ()
         ["window", windowId] | Just window <- readMaybe windowId -> windows (W.focusWindow window)
@@ -212,7 +207,7 @@ agentsPanelClick ButtonEvent { ev_event_type = eventType, ev_window = window, ev
             output <- runProcessWithInput "agents-panel-session" [show y] ""
             case words output of
                 [] -> return ()
-                [numberText] | Just number <- (readMaybe numberText :: Maybe Int) -> focusAgent number
+                [target] -> focusAgent target
                 _ -> error ("agents-panel-session printed something unexpected: " ++ show output)
             return (All False)
 agentsPanelClick _ = return (All True)
@@ -221,7 +216,7 @@ agentsPanelClick _ = return (All True)
 hasWorkAccount = @hasWorkAccount@
 
 keysP' =
-    [ ("M-s " ++ show number, focusAgent number) | number <- [1 .. 9 :: Int] ] ++
+    [ ("M-s " ++ show number, focusAgent (show number)) | number <- [1 .. 9 :: Int] ] ++
     -- Continue the Claude Code session with this number on the work proxy or
     -- the personal subscription (when the proxy's daily limit is spent);
     -- claude-on tells how it went in a notification

@@ -1,10 +1,10 @@
-# Shared logic for the agents bar and panel: which Claude Code background
+# Shared logic for the agents panel: which Claude Code background
 # sessions to show and how to mark them. The input of every filter here is the
 # array of state.json documents the Claude daemon keeps in ~/.claude/jobs/<id>/.
 
 # How long a finished session stays visible: four days, so that Friday's
 # sessions are still there all Monday; maxVisibleSessions keeps old ones from
-# crowding the bar on weekdays
+# crowding the panel on weekdays
 def recentSeconds: 4 * 86400;
 
 # At most this many sessions are shown: as many as M-s <number> in xmonad
@@ -23,7 +23,7 @@ def sessionName: .name // .daemonShort;
 # "✳ name"). The same match as agents-focus-window uses to find the window.
 def isFocused:
   sessionName as $name
-  | $focusedTitle == $name or ($focusedTitle | endswith(" " + $name));
+  | ($ARGS.named.focusedTitle // "") == $name or (($ARGS.named.focusedTitle // "") | endswith(" " + $name));
 
 # When the session last changed its state as far as you're concerned
 def stateSince:

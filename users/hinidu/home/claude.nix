@@ -323,7 +323,7 @@ in
     builtins.toJSON solarizedTheme;
 
   # Settings for sessions under ~/work, only on the work laptop (onWorkLaptop):
-  # claude-agents-here (agents.nix, behind `ca` and M-s <number>) passes the
+  # claude-agents-here (agents.nix, behind M-s <number>) passes the
   # two files below to `claude agents` there, and on other hosts, where they
   # aren't declared, adds nothing.
   #

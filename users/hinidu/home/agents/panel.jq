@@ -62,22 +62,23 @@ def waitLines($glyph; $text; $maxLines):
 # big number) and their description, or the command when there is none; and
 # its cron jobs with their schedule and the start of the prompt
 def waitingLines:
-  if .state != "scheduled" then []
+  if has("commands") then [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]]
+  elif .state != "scheduled" then []
   else
     [ .fan[]? | select(.doneAt == null)
       | (.startedAt / 1000 | sessions::ageText) as $age
-      | if $taskDescriptions[.id] then waitLines(shellIcon; "\($age) · \($taskDescriptions[.id])"; maxTaskLines)
+      | if $ARGS.named.taskDescriptions[.id] then waitLines(shellIcon; "\($age) · \($ARGS.named.taskDescriptions[.id])"; maxTaskLines)
         else waitLines(shellIcon; "\($age) · $ \(.label // .kind)" | sessions::truncate($columns - 6); 1)
         end
       | .[] ]
-    + [ ($sessionCrons[.daemonShort] // [])[]
+    + [ ($ARGS.named.sessionCrons[.daemonShort] // [])[]
         | waitLines(cronIcon; "\(cronWhen) · \(.prompt)"; 2)[] ]
   end;
 
 # $number is what M-s <number> in xmonad jumps to
 def render($number):
   sessions::stateStyle as $style
-  | sessions::isFocused as $focused
+  | (if has("focused") then .focused else sessions::isFocused end) as $focused
   | (sessions::sessionName | sessions::wrap($columns - 4)
      | map(escape | if $focused then color("#\($focusColor)") else . end)) as $nameLines
   | ((.needs // "") | sessions::wrap($columns - 4)) as $questionLines
@@ -87,7 +88,7 @@ def render($number):
     + (if ($questionLines | length) > maxQuestionLines then [indent + ("…" | questionColor)] else [] end)
     + waitingLines
     + [ indent + (([ (if $style.known then empty else .state | tostring | escape end),
-                     (sessions::stateSince | sessions::ageText) ] | join(" · ")) | ageColor) ]
+                     ((.since // sessions::stateSince) | sessions::ageText) ] | join(" · ")) | ageColor) ]
   | if $focused then map(focusStripe + .) else . end;
 
 def count($state): map(select(.state == $state)) | length;
@@ -98,7 +99,7 @@ def count($state): map(select(.state == $state)) | length;
 def ofSession($number): map("\($number)\t" + .);
 def ofNoSession: map("\t" + .);
 
-sessions::visibleSessions
+(if type == "object" then .sessions else sessions::visibleSessions end)
 | ([ "${font1}Агенты${font}${alignr}"
      + ([ (("" | icon) + " \(count("blocked"))" | color("#DC322F")),
           (("" | icon) + " \(count("working"))" | color("#B58900")),

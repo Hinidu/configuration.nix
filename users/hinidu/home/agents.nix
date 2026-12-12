@@ -1,9 +1,7 @@
-# What Claude Code background sessions are doing, at a glance: a second xmobar
-# line with short names and a conky side panel (M-a in xmonad) with the full
-# names and the questions the sessions wait to have answered.
 { config, osConfig, pkgs, ... }:
 
 let
+  useCodex = osConfig.desktop.codexPanel;
   colors = osConfig.solarized.colors;
   # conky's text would take a "#" as a comment start, so the jq filters get
   # colors without it
@@ -12,16 +10,13 @@ let
   # workspace on the main line
   jqColorArgs = "--arg bodyColor ${hex colors.body} --arg focusColor ${hex colors.green}";
 
-  # Screen, dpi and the sizes of both xmobar lines: modules/display.nix
   display = osConfig.display;
   bars = display.bars;
 
-  # jq filters; bar.jq and panel.jq import the shared sessions.jq
   filters = ./agents;
 
-  # `claude agents` for the current directory, used by the fish `ca` function
-  # and by agents-focus-window (M-s <number>), so that every agent view gets
-  # the same settings. Project settings aren't inherited from parent folders,
+  # `claude agents` for the directory selected by agents-focus-window (M-s <number>).
+  # Project settings aren't inherited from parent folders,
   # so under ~/work the VK proxy settings and MCP servers are passed
   # explicitly; `claude agents` hands them to every session it dispatches.
   # claude.nix declares those files only on the work laptop, and elsewhere the
@@ -82,7 +77,7 @@ let
         *) fail "$usage" ;;
       esac
 
-      # A number is the one on the agents bar and panel, as M-s <number> takes
+      # A number is the one on the agents panel, as M-s <number> takes
       # it; anything else is the id `claude agents` shows (or the full session
       # id, which starts with it)
       if [[ $requested_session =~ ^[1-9]$ ]]; then
@@ -140,7 +135,7 @@ let
 
       # A session the daemon still holds, even a finished one, isn't resumed
       # under its own ID: a copy with the whole conversation starts under a new
-      # one, and the old session would stay on the agents bar. So the old one
+      # one, and the old session would stay on the agents panel. So the old one
       # goes once there's exactly one new session in its directory (its
       # transcript stays in ~/.claude/projects); no new one means it was
       # resumed in place
@@ -220,21 +215,25 @@ let
   # empty line) per line, for a click on the panel to find its session
   panelRows = "\${XDG_RUNTIME_DIR:?}/agents-panel-rows";
 
-  # The panel's text. conky cuts an exec command at about 255 characters, and
-  # with the store paths and all the arguments this one is longer, so conky
-  # gets only the short path of this script. panel.jq puts the session number
-  # and a tab in front of every line; they go to $panelRows, written whole
-  # before it replaces the old one, the rest of the line goes to conky. A line
-  # without a tab is read-states' own message about unreadable files.
-  panelText = pkgs.writeShellScript "agents-panel-text" ''
+  # conky caps an exec command at 255 characters, so pass it a short script.
+  panelArgs = ''
+    --argjson columns ${toString panelColumns} \
+    --argjson columnWidth ${toString panelColumnWidth} \
+    --argjson gotoOrigin ${toString panelGotoOrigin} \
+    --argjson iconShift ${toString panelIconShift} \
+    ${jqColorArgs}'';
+  panelPython = pkgs.python3.withPackages (packages: [ packages.websocket-client ]);
+  codexPanel = pkgs.writeShellApplication {
+    name = "codex-panel";
+    runtimeInputs = with pkgs; [ jq xdotool libnotify ];
+    text = ''exec ${panelPython}/bin/python3 ${./agents/codex-panel.py} "$@"'';
+  };
+  panelText = if useCodex then pkgs.writeShellScript "codex-panel-text" ''
+    exec ${pkgs.lib.getExe codexPanel} render ${filters} ${panelArgs}
+  '' else pkgs.writeShellScript "agents-panel-text" ''
     set -euo pipefail
     rows=${panelRows}
-    ${pkgs.lib.getExe readStates} ${filters}/panel.jq \
-      --argjson columns ${toString panelColumns} \
-      --argjson columnWidth ${toString panelColumnWidth} \
-      --argjson gotoOrigin ${toString panelGotoOrigin} \
-      --argjson iconShift ${toString panelIconShift} \
-      ${jqColorArgs} \
+    ${pkgs.lib.getExe readStates} ${filters}/panel.jq ${panelArgs} \
       | ${pkgs.lib.getExe pkgs.gawk} -v rows="$rows.new" '{
           tab = index($0, "\t")
           print (tab ? substr($0, 1, tab - 1) : "") > rows
@@ -251,11 +250,13 @@ let
     runtimeInputs = with pkgs; [ coreutils gnused ];
     text = ''
       y=$1
-      rows=${panelRows}
-      [[ -r $rows ]] || exit 0
       (( y >= ${toString panelMarginReal} )) || exit 0
       line=$(( (y - ${toString panelMarginReal}) / ${toString panelLineHeight} + 1 ))
-      sed -n "''${line}p" "$rows"
+      ${if useCodex then ''exec ${pkgs.lib.getExe codexPanel} row "$line"'' else ''
+        rows=${panelRows}
+        [[ -r $rows ]] || exit 0
+        sed -n "''${line}p" "$rows"
+      ''}
     '';
   };
 
@@ -267,15 +268,16 @@ let
   focusWindow = pkgs.writeShellApplication {
     name = "agents-focus-window";
     # kitty comes from the system PATH
-    runtimeInputs = [ readStates claudeAgentsHere ] ++ (with pkgs; [ xdotool libnotify util-linux ]);
-    text = "filters=${filters}\nprojects=${projects}\n" + builtins.readFile ./agents/focus-window.sh;
+    runtimeInputs = pkgs.lib.optionals (!useCodex) [ readStates claudeAgentsHere ] ++ (with pkgs; [ xdotool libnotify util-linux ]);
+    text = if useCodex then ''exec ${pkgs.lib.getExe codexPanel} focus ${projects} "$1"''
+      else "filters=${filters}\nprojects=${projects}\n" + builtins.readFile ./agents/focus-window.sh;
   };
 
   panelConfig = "${config.xdg.configHome}/conky/agents-panel.conf";
 
   # Started by xmonad, toggled with M-a. conky reserves the space itself
   # (a panel window with struts), so xmonad moves the windows aside on every
-  # workspace while it runs. The wallpaper fills only what the bars and the
+  # workspace while it runs. The wallpaper fills only what the bar and the
   # panel leave visible (wallpapers.nix), so it is fitted again once the panel's
   # window has come or gone: conky takes a moment for either.
   agentsPanel = pkgs.writeShellApplication {
@@ -323,8 +325,9 @@ let
 in
 {
   # claude-on only where the VK proxy settings it switches are declared
-  home.packages = [ agentsPanel claudeAgentsHere focusWindow panelSession ]
-    ++ pkgs.lib.optional (declared workSettings) claudeOn;
+  home.packages = [ agentsPanel focusWindow panelSession ]
+    ++ pkgs.lib.optional (!useCodex) claudeAgentsHere
+    ++ pkgs.lib.optional (!useCodex && declared workSettings) claudeOn;
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {

@@ -25,7 +25,7 @@ let
         type = lib.types.listOf (lib.types.strMatching "[~/].*");
         default = [ ];
         example = [ "~/sources/ricochet" ];
-        description = "Claude Code sessions working in these directories (or below them) open on this workspace.";
+        description = "Agent sessions working in these directories (or below them) open on this workspace.";
       };
     };
   };
@@ -33,6 +33,8 @@ let
   names = map (workspace: workspace.name) config.desktop.projects;
 in
 {
+  options.desktop.codexPanel = lib.mkEnableOption "Codex sessions in Conky and XMonad";
+
   options.desktop.projects = lib.mkOption {
     type = lib.types.nonEmptyListOf project;
     description = "xmonad workspaces in the order of M-1, M-2, …; at most 9 of them get a key.";

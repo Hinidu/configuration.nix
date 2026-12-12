@@ -1,5 +1,5 @@
 # M-s <number> in xmonad: brings up the session with that number (as numbered
-# on the agents bar and panel). If a kitty window already shows it, prints
+# on the agents panel). If a kitty window already shows it, prints
 # "window <X id>" for xmonad to focus. The window is found by its title: an
 # attached session names the terminal after itself, with a status sign in
 # front ("◐ name", "✳ name"). Otherwise opens the agents of the session's
@@ -28,8 +28,7 @@ for window_id in $(xdotool search --class kitty); do
     fi
 done
 
-# Like the `ca` fish function (both go through claude-agents-here, which adds
-# the ~/work settings): agents of the session's directory, so that ← from the
+# Show the agents of the session's directory, so that ← from the
 # session returns to them (`claude attach` would return to all agents). kitty
 # starts in the session's directory, which claude-agents-here takes as the
 # one to show. CLAUDE_AGENTS_SELECT puts the cursor on the session, Enter opens
