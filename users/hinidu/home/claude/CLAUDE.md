@@ -31,15 +31,22 @@ not just "might come in handy".
 
 ## Commits
 
-Don't commit changes I haven't seen yet. First show what changed (briefly,
-with links to files) and how you propose to split it into commits, and wait
-for my explicit "ok" on exactly those edits. Approval to commit one batch of
-changes doesn't extend to the next: even if I said "commit" earlier, new edits
-go to review first again. The same applies to amend and push.
+By default, show me the finished diff and how you would split it into commits.
+After my explicit approval, commit the reviewed changes and push them straight
+away with a normal push. If the code changes after review, show me the updated
+diff for approval. If the push would include unrelated local commits, tell me
+and wait for my decision.
 
-Don't ask separately about rebase: if I ask you to push and the branch is
-behind, do `pull --rebase` yourself when there are no conflicts, and just tell
-me which commits you rebased onto. If there are conflicts, stop and ask.
+When we agree to develop a feature on a separate branch, agree on the
+architecture and plan with me first. Then implement, test, commit and push to
+that branch as you go. Once the feature is stable, walk me through the diff
+against the target branch. For very large features, propose a review order
+that covers the full diff in functional blocks. Start with the core, then
+work through the features that depend on it. Present one block at a time
+and address my feedback before moving on. Wait for my approval before merging.
+
+If the branch is behind when pushing, run `git pull --rebase` and tell me
+which commits you rebased onto. If there are conflicts, stop and ask.
 
 ## Pointing me to files
 
