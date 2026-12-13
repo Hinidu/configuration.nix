@@ -46,7 +46,6 @@ in
     "~/.config/gh/hosts.yml" = "deny"
     "~/.git-credentials" = "deny"
     "~/.netrc" = "deny"
-    "~/.npmrc" = "deny"
     "~/.config/gta" = "deny"
     "~/.config/vk-ai-proxy" = "deny"
     "~/.claude/.credentials.json" = "deny"
