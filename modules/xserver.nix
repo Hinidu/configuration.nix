@@ -30,6 +30,29 @@ let
 in
 {
   environment.etc."codex/config.toml".text = ''
+    default_permissions = "development"
+
+    [permissions.development]
+    extends = ":workspace"
+
+    [permissions.development.filesystem]
+    "~/.ssh" = "deny"
+    "~/.gnupg" = "deny"
+    "~/.aws" = "deny"
+    "~/.kube" = "deny"
+    "~/.docker" = "deny"
+    "~/.config/google-chrome" = "deny"
+    "~/.config/chromium" = "deny"
+    "~/.config/gh/hosts.yml" = "deny"
+    "~/.git-credentials" = "deny"
+    "~/.netrc" = "deny"
+    "~/.npmrc" = "deny"
+    "~/.config/gta" = "deny"
+    "~/.config/vk-ai-proxy" = "deny"
+    "~/.claude/.credentials.json" = "deny"
+    "~/.codex/auth.json" = "deny"
+    "/etc/nixos/wifi-secrets.env" = "deny"
+
     [tui]
     status_line = [
       "run-state", "thread-name", "current-dir", "git-branch", "branch-changes",
