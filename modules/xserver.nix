@@ -65,6 +65,8 @@ in
     "/run/systemd/resolve" = "read"
     "/nix/var/nix/daemon-socket" = "read"
     "/run/user/${userId}/ssh-agent" = "read"
+    # Shared sessions run the sandbox helper from the daemon's release.
+    "~/.codex/packages/app-server-daemon/releases" = "read"
     "~/.config/codex/known_hosts" = "read"
     ":tmpdir" = "write"
     ":slash_tmp" = "write"
