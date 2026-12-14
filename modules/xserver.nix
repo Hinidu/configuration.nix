@@ -6,6 +6,8 @@ let
   # Whole-number GDK scale for apps that ignore Xft.dpi: 2 at 200 dpi
   gdkScale = builtins.floor (dpi / 96.0 + 0.5);
   bars = config.display.bars;
+  gitConfig = config.home-manager.users.hinidu.xdg.configFile."git/config";
+  userId = toString config.users.users.hinidu.uid;
 
   # desktop.projects (modules/projects.nix) as a Haskell list for xmonad.hs; a
   # JSON string is a valid Haskell string literal for these plain names and paths
@@ -30,7 +32,7 @@ let
 in
 {
   # The sandbox maps root to nobody, so OpenSSH rejects the system Include.
-  # Use the agent for Git and keep local host keys outside the denied ~/.ssh.
+  # Git uses the SSH agent and needs no access to ~/.ssh.
   environment.etc."codex/ssh_config".text = ''
     BatchMode yes
     IdentityFile none
@@ -52,27 +54,30 @@ in
     exec_permission_approvals = true
 
     [shell_environment_policy.set]
+    GIT_CONFIG_GLOBAL = "${gitConfig.source}"
     GIT_SSH_COMMAND = "ssh -F /etc/codex/ssh_config"
 
-    [permissions.development]
-    extends = ":workspace"
-
+    # Explicit deny rules keep even approved commands inside the Linux
+    # sandbox, whose minimal /dev hides the TPM. Limit ordinary commands
+    # to these paths instead. Full escalation runs with the user's rights.
     [permissions.development.filesystem]
-    "~/.ssh" = "deny"
-    "~/.gnupg" = "deny"
-    "~/.aws" = "deny"
-    "~/.kube" = "deny"
-    "~/.docker" = "deny"
-    "~/.config/google-chrome" = "deny"
-    "~/.config/chromium" = "deny"
-    "~/.config/gh/hosts.yml" = "deny"
-    "~/.git-credentials" = "deny"
-    "~/.netrc" = "deny"
-    "~/.config/gta" = "deny"
-    "~/.config/vk-ai-proxy" = "deny"
-    "~/.claude/.credentials.json" = "deny"
-    "~/.codex/auth.json" = "deny"
-    "/etc/nixos/wifi-secrets.env" = "deny"
+    ":minimal" = "read"
+    "/run/systemd/resolve" = "read"
+    "/nix/var/nix/daemon-socket" = "read"
+    "/run/user/${userId}/ssh-agent" = "read"
+    "~/.config/codex/known_hosts" = "read"
+    ":tmpdir" = "write"
+    ":slash_tmp" = "write"
+
+    [permissions.development.filesystem.":workspace_roots"]
+    "." = "write"
+    ".git" = "read"
+    ".agents" = "read"
+    ".codex" = "read"
+    ".aws" = "read"
+
+    [permissions.development.network]
+    enabled = false
 
     [tui]
     status_line = [
