@@ -29,8 +29,30 @@ let
   '';
 in
 {
+  # The sandbox maps root to nobody, so OpenSSH rejects the system Include.
+  # Use the agent for Git and keep local host keys outside the denied ~/.ssh.
+  environment.etc."codex/ssh_config".text = ''
+    BatchMode yes
+    IdentityFile none
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.config/codex/known_hosts
+    GlobalKnownHostsFile /etc/codex/known_hosts /etc/ssh/ssh_known_hosts
+  '';
+
+  # GitHub publishes its SSH host keys at https://api.github.com/meta.
+  environment.etc."codex/known_hosts".text =
+    "github.com ssh-ed25519 "
+    + "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n";
+
   environment.etc."codex/config.toml".text = ''
     default_permissions = "development"
+
+    # Request network access per command, including for Unix sockets.
+    [features]
+    exec_permission_approvals = true
+
+    [shell_environment_policy.set]
+    GIT_SSH_COMMAND = "ssh -F /etc/codex/ssh_config"
 
     [permissions.development]
     extends = ":workspace"
