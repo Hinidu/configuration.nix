@@ -1,4 +1,4 @@
-{ lib, osConfig, ... }:
+{ config, lib, osConfig, ... }:
 
 let
   # The VK Search trunk is only worked on from the work laptop
@@ -13,7 +13,7 @@ in
     # the PAT itself via trunk-api.token in <repo>/.git/gta/config, which
     # points to ~/.config/gta/token (hidden from agents, see claude.nix)
     shellAliases = lib.mkIf onWorkLaptop {
-      gta = "$HOME/work/soap/tools/gta";
+      gta = "${config.home.homeDirectory}/work/soap/tools/gta";
     };
     functions.cn = {
       wraps = "codex";
