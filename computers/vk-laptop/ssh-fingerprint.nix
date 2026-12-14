@@ -84,6 +84,10 @@ in
   # session instead of asking for the passphrase again every hour
   programs.ssh.agentTimeout = null;
 
+  programs.ssh.knownHosts."gitlab.corp.mail.ru".publicKey =
+    "ssh-ed25519 "
+    + "AAAAC3NzaC1lZDI1NTE5AAAAINYtR/EUfA77y8Lq8Gs1nivK8n0YxifzcBH1gXsErjJw";
+
   home-manager.users.hinidu.programs.ssh.settings = {
     "*".AddKeysToAgent = "confirm";
     # One git operation in an LFS repo opens several SSH connections (git
