@@ -103,14 +103,28 @@ def update_questions(questions, entry):
                             questions.pop(reply["questionItemId"], None)
 
 
+def final_question(entry):
+    if not entry or entry["type"] != "agentMessage":
+        return ""
+    last_line = entry["text"].rstrip().split("\n")[-1].strip()
+    # Older sessions used an explicit marker. A plain closing question
+    # also asks for input when the agent didn't use the structured tool.
+    marked = re.fullmatch(
+        r"(?:\*\*)?needs input:(?:\*\*)?\s*(.+)", last_line, re.I
+    )
+    if marked:
+        return marked[1]
+    return last_line if last_line.rstrip("*_").endswith("?") else ""
+
+
 def last_turn_questions(server, thread, history):
     thread_id = thread["id"]
     cached = history.get(thread_id, {})
-    if (
-        thread["status"]["type"] == "notLoaded"
-        and cached.get("updated") == thread["updatedAt"]
-    ):
-        return cached["marker"]
+    unchanged = (
+        "pending" in cached and cached["updated"] == thread["updatedAt"]
+    )
+    if unchanged and thread["status"]["type"] == "notLoaded":
+        return cached["pending"]
     turns = server.call(
         "thread/turns/list",
         threadId=thread_id,
@@ -121,29 +135,19 @@ def last_turn_questions(server, thread, history):
     if not turns:
         return ""
     turn = turns[0]
-    if turn["status"] != "inProgress" or thread["status"]["type"] != "active":
-        marker = ""
-        if turn["status"] == "completed" and turn["items"]:
-            last = turn["items"][-1]
-            if last["type"] == "agentMessage":
-                last_line = last["text"].rstrip().split("\n")[-1]
-                match = re.fullmatch(
-                    r"\s*(?:\*\*)?needs input:(?:\*\*)?\s*(.+)", last_line, re.I
-                )
-                marker = match[1] if match else ""
-        if thread["status"]["type"] == "notLoaded":
-            history[thread_id] = {
-                "updated": thread["updatedAt"],
-                "marker": marker,
-            }
-        else:
-            history.pop(thread_id, None)
-        return marker
+    completed = turn["status"] == "completed"
+    if completed:
+        if unchanged and cached["turn"] == turn["id"]:
+            return cached["pending"]
+    elif turn["status"] != "inProgress" or thread["status"]["type"] != "active":
+        history.pop(thread_id, None)
+        return ""
 
+    last_item = None
     if thread.get("historyMode") == "paginated":
         # Read new items since the last redraw. Revisit the tail as it can
         # still change in place. Keep only the cursor and outstanding questions.
-        if cached.get("turn") != turn["id"]:
+        if cached.get("turn") != turn["id"] or "questions" not in cached:
             cached = {"turn": turn["id"], "questions": {}}
         questions = cached["questions"].copy()
         anchor = cached.get("anchor")
@@ -157,19 +161,19 @@ def last_turn_questions(server, thread, history):
             sortDirection="asc",
             deferOutput={"commandExecution": True, "mcpToolCall": True},
         )
-        previous = None
         for record in entries:
-            if previous is not None:
-                update_questions(questions, previous)
-                anchor = previous["id"]
-            previous = record["item"]
-        history[thread_id] = {
-            "turn": turn["id"],
-            "questions": questions.copy(),
-            "anchor": anchor,
-        }
-        if previous is not None:
-            update_questions(questions, previous)
+            if last_item is not None:
+                update_questions(questions, last_item)
+                anchor = last_item["id"]
+            last_item = record["item"]
+        if not completed:
+            history[thread_id] = {
+                "turn": turn["id"],
+                "questions": questions.copy(),
+                "anchor": anchor,
+            }
+        if last_item is not None:
+            update_questions(questions, last_item)
     else:
         questions = {}
         full = server.call(
@@ -179,9 +183,20 @@ def last_turn_questions(server, thread, history):
             itemsView="full",
             limit=1,
         )["data"]
-        for entry in full[0]["items"] if full else []:
-            update_questions(questions, entry)
-    return "\n".join(questions.values())
+        if not full or full[0]["id"] != turn["id"]:
+            return ""
+        for last_item in full[0]["items"]:
+            update_questions(questions, last_item)
+
+    pending = "\n".join(questions.values())
+    if completed:
+        pending = pending or final_question(last_item)
+        history[thread_id] = {
+            "turn": turn["id"],
+            "updated": thread["updatedAt"],
+            "pending": pending,
+        }
+    return pending
 
 
 def session_list(server, history):
