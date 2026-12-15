@@ -29,10 +29,6 @@
     # Without it, files a repository keeps in LFS check out as pointer stubs
     lfs.enable = true;
 
-    ignores = [
-      "**/.claude/settings.local.json"
-    ];
-
     # Machine-local settings with secrets (credentials, tokens in URLs) that
     # must stay out of the world-readable Nix store and this repository
     includes = [

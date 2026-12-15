@@ -1,6 +1,6 @@
 # Every use of the SSH key in ssh-agent asks for a finger on the reader
 # (fprintd in default.nix). A key enters the agent unlocked, and any process
-# that reaches the agent's socket could otherwise sign with it, a Claude Code
+# that reaches the agent's socket could otherwise sign with it, a Codex
 # session or a hijacked npm package among them.
 #
 # AddKeysToAgent confirm marks the key so that ssh-agent runs SSH_ASKPASS
@@ -41,7 +41,7 @@ let
       }
 
       # A client with the processes that started it, e.g. ssh <- git push <-
-      # bash <- claude; a process can rewrite its command line, so this tells
+      # bash <- codex. A process can rewrite its command line, so this tells
       # who asks in the usual case, it doesn't prove it
       processChain() {
         local pid=$1 depth=0 command

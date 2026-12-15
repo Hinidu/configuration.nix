@@ -11,7 +11,7 @@ in
     enable = true;
     # gta: git wrapper for the VK Search trunk (srch/trunk/soap). It finds
     # the PAT itself via trunk-api.token in <repo>/.git/gta/config, which
-    # points to ~/.config/gta/token (hidden from agents, see claude.nix)
+    # points to ~/.config/gta/token
     shellAliases = lib.mkIf onWorkLaptop {
       gta = "${config.home.homeDirectory}/work/soap/tools/gta";
     };

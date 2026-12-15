@@ -9,16 +9,7 @@
     beam.packages.erlang_27.elixir_1_17
     binutils
     blender
-    # The Claude Code Bash sandbox runs on these (users/hinidu/home/claude.nix)
     bubblewrap
-    claude-agent-acp
-    (claude-code.overrideAttrs (_: {
-      version = "2.1.322";
-      src = fetchurl {
-        url = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.322/linux-x64/claude";
-        sha256 = "bfb3703ad5380242328459bc62ada4bde8ae7ba57c6e1eeadb9c00e08874c478";
-      };
-    }))
     clang
     clang-tools
     cmake
@@ -89,7 +80,6 @@
     roslyn-ls
     ruby
     scc
-    socat
     ssm-session-manager-plugin
     terraform
     typescript

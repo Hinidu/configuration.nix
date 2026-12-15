@@ -53,8 +53,8 @@ which commits you rebased onto. If there are conflicts, stop and ask.
 When you mention an image, a sound or a PDF I'm meant to look at or listen
 to (screenshots, rendered images, recordings, generated PDFs), write it as an
 absolute `file://` URL, e.g.
-`file:///home/hinidu/.claude/jobs/<id>/tmp/dialog.png`: kitty opens those with
-Ctrl+Shift+E. Never write such paths through variables like `$CLAUDE_JOB_DIR`
+`file:///tmp/dialog.png`: kitty opens those with
+Ctrl+Shift+E. Never write such paths through variables like `$TMPDIR`
 or `~`, which I can't open from the message.
 
 This is only for images, sounds and PDFs. Mention all other files (code,
@@ -88,7 +88,7 @@ about cases that are only possible because of a bug or broken data.
 ## Git worktree
 
 By default, work directly in the current working copy. Switch to a worktree
-(EnterWorktree, `git worktree add`, `--worktree`) only if I asked for it
+(`git worktree add`, `--worktree`) only if I asked for it
 myself. If you think isolation is really justified here (for example, my
 uncommitted work could be damaged or another agent is working in parallel),
 briefly explain why and ask for permission before creating a worktree.

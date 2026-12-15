@@ -66,8 +66,6 @@
           model = "gpt-5-nano";
         };
       };
-      # Keeps a few old Claude Code threads reachable; no new ones are started from Zed
-      agent_servers.claude-acp.type = "registry";
     };
   };
 }

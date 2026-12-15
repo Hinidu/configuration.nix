@@ -10,10 +10,9 @@
     enable = true;
     settings = {
       email = "hinidu@gmail.com";
-      # The graphical pinentry (falling back to curses without a display),
-      # as programs without a terminal of their own unlock the vault too:
-      # MCP servers that Claude Code starts. Set by store path, so nothing
-      # goes on PATH next to pinentry-curses from standard-packages.nix
+      # The graphical pinentry (falling back to curses without a display)
+      # also lets background processes unlock the vault.
+      # Use a store path to keep pinentry-curses first on PATH.
       pinentry = pkgs.pinentry-gtk2;
       # Seconds without any `rbw get` before the agent forgets the keys
       lock_timeout = 3600;

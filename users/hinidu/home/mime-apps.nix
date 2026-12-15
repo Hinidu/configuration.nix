@@ -4,9 +4,7 @@ let
   openAllWith = desktopFile: mimeTypes:
     lib.genAttrs mimeTypes (mimeType: desktopFile);
 
-  # Image, sound and PDF links (e.g. agents' screenshots, opened from kitty or
-  # by clicks in Claude Code) would otherwise go to Chrome or whatever claims
-  # them
+  # Open media links from kitty with the desktop viewers.
   imageTypes = [ "image/png" "image/jpeg" "image/gif" "image/webp" "image/bmp" ];
   soundTypes = [
     "audio/wav"

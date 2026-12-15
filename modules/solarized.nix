@@ -1,7 +1,7 @@
 { config, lib, ... }:
 
 # One switch for the Solarized variant of the whole desktop: X resources,
-# kitty, xmobar, the agents panel, neovim, Claude Code. Home Manager modules
+# kitty, xmobar, the agents panel, neovim. Home Manager modules
 # read the colors as osConfig.solarized.colors.
 let
   tones = {
