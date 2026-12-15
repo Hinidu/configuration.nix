@@ -5,6 +5,7 @@
 {
   imports =
     [ ./hardware-configuration.nix
+      ./codex.nix
       ./fleet-orbit.nix
       ./nac-agent.nix
       ./ssh-fingerprint.nix
