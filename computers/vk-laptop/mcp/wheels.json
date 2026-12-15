@@ -1,0 +1,22 @@
+{
+  "tqdm": {
+    "version": "4.67.3",
+    "url": "https://files.pythonhosted.org/packages/16/e1/3079a9ff9b8e11b846c6ac5c8b5bfb7ff225eee721825310c91b3b50304f/tqdm-4.67.3-py3-none-any.whl",
+    "hash": "sha256-7h5MDlkUgGIoHEnYCyW2d3GhJ8hfyWdtO+XyQyBoJr8="
+  },
+  "ytsaurus-client": {
+    "version": "0.13.55",
+    "url": "https://files.pythonhosted.org/packages/0c/55/03ce6aba107d9eae717f6f401eedb19f824372fbcd9fa17bb5f40b08e811/ytsaurus_client-0.13.55-py2.py3-none-any.whl",
+    "hash": "sha256-Vuqvu4b3Vg8Kk7NqM/tPUhMOtsZq0iaBCY5G0V0/Eyg="
+  },
+  "ytsaurus-mcp": {
+    "version": "0.1.1",
+    "url": "https://files.pythonhosted.org/packages/fe/e7/f7016fa8e01fbe7159e65ca5c817961a4c6017c164bbcf3918a77f87a660/ytsaurus_mcp-0.1.1-py2.py3-none-any.whl",
+    "hash": "sha256-YAs5P9E0IwfL3kOoar1f/je/0EQLJlcmifts5znbb7o="
+  },
+  "ytsaurus-yson": {
+    "version": "0.4.10",
+    "url": "https://files.pythonhosted.org/packages/56/cb/9343fcaafd3a071c9d6f70e24a66f78dc05b111183bb08bfdd3261c80390/ytsaurus_yson-0.4.10-cp34-abi3-manylinux_2_12_x86_64.manylinux2010_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "hash": "sha256-U6sIIz90yfbHwyKHL2moh6X16gNLdH8SSVpl3x+YbiE="
+  }
+}
