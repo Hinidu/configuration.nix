@@ -31,6 +31,12 @@ not just "might come in handy".
 
 ## Commits
 
+Write a short imperative subject, followed by a blank line and a body
+explaining why the change is needed and any key technical decisions.
+When relevant, explain why alternatives were rejected. Wrap the body at
+72 columns. Leave a blank line before the trailers and include
+`Co-authored-by: Codex <noreply@openai.com>` exactly once.
+
 By default, show me the finished diff and how you would split it into commits.
 After my explicit approval, commit the reviewed changes and push them straight
 away with a normal push. If the code changes after review, show me the updated
