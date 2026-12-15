@@ -48,6 +48,7 @@ in
 
   environment.etc."codex/config.toml".text = ''
     default_permissions = "development"
+    approvals_reviewer = "auto_review"
 
     # Request network access per command, including for Unix sockets.
     [features]
