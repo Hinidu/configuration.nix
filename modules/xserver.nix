@@ -89,7 +89,6 @@ in
     ]
     status_line_use_colors = true
     agents_overview_grouping = "project"
-  '' + lib.optionalString config.desktop.codexPanel ''
     # The panel uses the terminal title to locate the active thread.
     terminal_title = ["thread-id", "thread-title", "activity"]
   '';
@@ -191,7 +190,17 @@ in
       enable = true;
       enableContribAndExtras = true;
       config = builtins.replaceStrings
-        [ "@underlineWidth@" "@projects@" "@promptFont@" "@promptHeight@" "@background@" "@backgroundHighlight@" "@emphasis@" "@green@" "@xmobarAfterAudio@" "@hasWorkAccount@" ]
+        [
+          "@underlineWidth@"
+          "@projects@"
+          "@promptFont@"
+          "@promptHeight@"
+          "@background@"
+          "@backgroundHighlight@"
+          "@emphasis@"
+          "@green@"
+          "@xmobarAfterAudio@"
+        ]
         [
           (toString bars.underlineWidth)
           haskellProjects
@@ -202,10 +211,6 @@ in
           colors.emphasis
           colors.green
           "${xmobarAfterAudio}"
-          # M-s w/p <number>: claude-on and the VK proxy settings it switches
-          # to are only on the work laptop (users/hinidu/home/claude.nix)
-          (if config.networking.hostName == "vk-laptop"
-            && !config.desktop.codexPanel then "True" else "False")
         ]
         (builtins.readFile ./xmonad.hs);
     };

@@ -1,7 +1,6 @@
 { config, osConfig, pkgs, ... }:
 
 let
-  useCodex = osConfig.desktop.codexPanel;
   colors = osConfig.solarized.colors;
   # conky's text would take a "#" as a comment start, so the jq filters get
   # colors without it
@@ -14,161 +13,6 @@ let
   bars = display.bars;
 
   filters = ./agents;
-
-  # `claude agents` for the directory selected by M-s <number>.
-  # Project settings aren't inherited from parent folders,
-  # so under ~/work the VK proxy settings and MCP servers are passed
-  # explicitly; `claude agents` hands them to every session it dispatches.
-  # claude.nix declares those files only on the work laptop, and elsewhere the
-  # script has no ~/work case at all
-  claudeDir = config.programs.claude-code.configDir;
-  workSettings = "${claudeDir}/vk-proxy-settings.json";
-  workMcpConfig = "${claudeDir}/vk-mcp.json";
-  declared = file: config.home.file ? ${file};
-  workCase = ''
-    if [[ "$PWD/" == "$HOME/work/"* ]]; then
-        agent_options+=(--settings ${workSettings})
-        ${pkgs.lib.optionalString (declared workMcpConfig) "agent_options+=(--mcp-config ${workMcpConfig})"}
-    fi
-  '';
-  claudeAgentsHere = pkgs.writeShellApplication {
-    name = "claude-agents-here";
-    # claude comes from the system PATH
-    text = ''
-      agent_options=()
-      ${pkgs.lib.optionalString (declared workSettings) workCase}
-      exec claude agents --cwd . "''${agent_options[@]}" "$@"
-    '';
-  };
-
-  # `claude-on personal <number>`: continues a background session on the
-  # personal subscription once the VK proxy's daily limit is spent (`claude-on
-  # work <number>` takes it back to the proxy); M-s p/w <number> in xmonad.
-  # A session remembers the flags it was dispatched with (respawnFlags in its
-  # job's state.json), so reopening it from agent view would go to the proxy
-  # again; instead it's resumed with `claude --bg --resume` with the same flags,
-  # the proxy settings dropped or added. The transcript is shared by both
-  # accounts.
-  claudeOn = pkgs.writeShellApplication {
-    name = "claude-on";
-    # claude comes from the system PATH
-    runtimeInputs = [ readStates ] ++ (with pkgs; [ coreutils jq libnotify ]);
-    text = ''
-      # Run from an xmonad hotkey there's no terminal to read: the result and
-      # errors go to a notification too, like agents-focus-window's
-      notify() {
-        if [[ ! -t 2 ]]; then
-          notify-send --expire-time=4000 "Агенты" "$1"
-        fi
-      }
-      fail() {
-        echo "claude-on: $1" >&2
-        notify "$1"
-        exit 1
-      }
-
-      usage="usage: claude-on personal|work <номер на панели агентов | id сессии>"
-      [[ $# -eq 2 ]] || fail "$usage"
-      account=$1
-      requested_session=$2
-      case $account in
-        personal) account_title="личную подписку" ;;
-        work) account_title="корпоративный прокси" ;;
-        *) fail "$usage" ;;
-      esac
-
-      # A number is the one on the agents panel, as M-s <number> takes
-      # it; anything else is the id `claude agents` shows (or the full session
-      # id, which starts with it)
-      if [[ $requested_session =~ ^[1-9]$ ]]; then
-        job_id=$(agents-read-states ${filters}/select.jq \
-          --argjson number "$requested_session" --slurpfile projects ${projects} | cut -f1)
-        [[ -n $job_id ]] || fail "Нет сессии с номером $requested_session"
-      else
-        job_id=''${requested_session:0:8}
-      fi
-      state_file="${claudeDir}/jobs/$job_id/state.json"
-      [[ -r $state_file ]] || fail "Нет фоновой сессии $requested_session ($state_file)"
-
-      fields=$(jq -r '
-        def required($field): .[$field] // error("no \($field)");
-        [required("sessionId"), required("cwd"), required("state"), .name // ""] | @tsv
-      ' "$state_file" 2>&1) || fail "$state_file: $fields"
-      IFS=$'\t' read -r session_id session_cwd session_state session_name <<< "$fields"
-      display_name=''${session_name:-$job_id}
-      saved_flags=$(jq -c '.respawnFlags // error("no respawnFlags")' "$state_file" 2>&1) \
-        || fail "$state_file: $saved_flags"
-      mapfile -t dispatch_flags < <(jq -r '.[]' <<< "$saved_flags")
-
-      # The proxy settings come back only for work, the rest stays as dispatched.
-      # A copy (see below) would get a name of its own: it keeps the old one
-      launch_flags=()
-      if [[ $account == work ]]; then
-        launch_flags+=(--settings ${workSettings})
-      fi
-      if [[ -n $session_name ]]; then
-        launch_flags+=(--name "$session_name")
-      fi
-      for ((flag_index = 0; flag_index < ''${#dispatch_flags[@]}; flag_index++)); do
-        flag=''${dispatch_flags[flag_index]}
-        if [[ $flag == --settings ]]; then
-          flag_index=$((flag_index + 1))
-        elif [[ $flag != --settings=* ]]; then
-          launch_flags+=("$flag")
-        fi
-      done
-
-      # A session still alive (waiting at the limit) would be resumed as a copy
-      case $session_state in
-        done | stopped | failed) ;;
-        *) stop_output=$(claude stop "$job_id" 2>&1) || fail "claude stop $job_id: $stop_output" ;;
-      esac
-
-      list_jobs() { find "$jobs_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
-      jobs_dir="${claudeDir}/jobs"
-      jobs_before=$(list_jobs)
-
-      cd "$session_cwd"
-      resume_output=$(claude --bg --resume "$session_id" "''${launch_flags[@]}" 2>&1) \
-        || fail "claude --bg --resume $session_id: $resume_output"
-      echo "$resume_output"
-
-      # A session the daemon still holds, even a finished one, isn't resumed
-      # under its own ID: a copy with the whole conversation starts under a new
-      # one, and the old session would stay on the agents panel. So the old one
-      # goes once there's exactly one new session in its directory (its
-      # transcript stays in ~/.claude/projects); no new one means it was
-      # resumed in place
-      mapfile -t new_jobs < <(comm -13 <(echo "$jobs_before") <(list_jobs))
-      copy_jobs=()
-      for new_job in "''${new_jobs[@]}"; do
-        # The daemon may not have written it yet
-        for _ in $(seq 30); do
-          [[ -s $jobs_dir/$new_job/state.json ]] && break
-          sleep 0.1
-        done
-        new_cwd=$(jq -r '.cwd // empty' "$jobs_dir/$new_job/state.json" 2>/dev/null || true)
-        if [[ $new_cwd == "$session_cwd" ]]; then
-          copy_jobs+=("$new_job")
-        fi
-      done
-      case ''${#copy_jobs[@]} in
-        0) ;;
-        1)
-          remove_output=$(claude rm "$job_id" 2>&1) \
-            || fail "«$display_name» переведена на $account_title как ''${copy_jobs[0]}, но claude rm $job_id не удалось: $remove_output"
-          ;;
-        *) fail "«$display_name» переведена на $account_title, но новых сессий в $session_cwd несколько (''${copy_jobs[*]}): старую $job_id удали сам" ;;
-      esac
-      notify "«$display_name» переведена на $account_title"
-    '';
-  };
-
-  readStates = pkgs.writeShellApplication {
-    name = "agents-read-states";
-    runtimeInputs = with pkgs; [ coreutils gnugrep jq xdotool ];
-    text = builtins.readFile ./agents/read-states.sh;
-  };
 
   xDpi = display.dpi;
   # conky multiplies every size and gap by Xft.dpi / 96 (but not a font's
@@ -212,10 +56,6 @@ let
   panelLineHeight = builtins.ceil (panelFontPixels * 1800 / 1950.0)
     + builtins.ceil (panelFontPixels * 600 / 1950.0);
 
-  # Which session each line of the shown text belongs to, one number (or an
-  # empty line) per line, for a click on the panel to find its session
-  panelRows = "\${XDG_RUNTIME_DIR:?}/agents-panel-rows";
-
   # conky caps an exec command at 255 characters, so pass it a short script.
   panelArgs = ''
     --argjson columns ${toString panelColumns} \
@@ -231,18 +71,8 @@ let
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
     text = ''exec ${panelPython}/bin/python3 ${./agents/codex-panel.py} "$@"'';
   };
-  panelText = if useCodex then pkgs.writeShellScript "codex-panel-text" ''
+  panelText = pkgs.writeShellScript "codex-panel-text" ''
     exec ${pkgs.lib.getExe codexPanel} render ${filters} ${panelArgs}
-  '' else pkgs.writeShellScript "agents-panel-text" ''
-    set -euo pipefail
-    rows=${panelRows}
-    ${pkgs.lib.getExe readStates} ${filters}/panel.jq ${panelArgs} \
-      | ${pkgs.lib.getExe pkgs.gawk} -v rows="$rows.new" '{
-          tab = index($0, "\t")
-          print (tab ? substr($0, 1, tab - 1) : "") > rows
-          print (tab ? substr($0, tab + 1) : $0)
-        }'
-    mv "$rows.new" "$rows"
   '';
 
   # A click on the panel, y pixels from the top of its window: prints the
@@ -250,18 +80,11 @@ let
   # (the header, a gap, below the text) or the panel hasn't shown anything yet
   panelSession = pkgs.writeShellApplication {
     name = "agents-panel-session";
-    runtimeInputs = with pkgs; [ coreutils gnused ];
     text = ''
       y=$1
       (( y >= ${toString panelMarginReal} )) || exit 0
       line=$(( (y - ${toString panelMarginReal}) / ${toString panelLineHeight} + 1 ))
-      ${if useCodex
-        then ''exec ${pkgs.lib.getExe codexPanel} row "$line"''
-        else ''
-        rows=${panelRows}
-        [[ -r $rows ]] || exit 0
-        sed -n "''${line}p" "$rows"
-      ''}
+      exec ${pkgs.lib.getExe codexPanel} row "$line"
     '';
   };
 
@@ -272,16 +95,7 @@ let
   # new one (on the workspace of the session's project)
   focusWindow = pkgs.writeShellApplication {
     name = "agents-focus-window";
-    # kitty comes from the system PATH
-    runtimeInputs =
-      pkgs.lib.optionals (!useCodex) [ readStates claudeAgentsHere ]
-      ++ (with pkgs; [ xdotool libnotify util-linux ]);
-    text =
-      if useCodex then
-        ''exec ${pkgs.lib.getExe codexPanel} focus ${projects} "$1"''
-      else
-        "filters=${filters}\nprojects=${projects}\n"
-        + builtins.readFile ./agents/focus-window.sh;
+    text = ''exec ${pkgs.lib.getExe codexPanel} focus ${projects} "$1"'';
   };
 
   panelConfig = "${config.xdg.configHome}/conky/agents-panel.conf";
@@ -335,10 +149,7 @@ let
   };
 in
 {
-  # claude-on only where the VK proxy settings it switches are declared
-  home.packages = [ agentsPanel focusWindow panelSession ]
-    ++ pkgs.lib.optional (!useCodex) claudeAgentsHere
-    ++ pkgs.lib.optional (!useCodex && declared workSettings) claudeOn;
+  home.packages = [ agentsPanel focusWindow panelSession ];
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {

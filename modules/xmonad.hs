@@ -156,9 +156,7 @@ keys' =
     -- which only works for configs compiled from ~/.xmonad)
     , ((modMask', xK_q), restart "xmonad" True)
     , ((modMask' .|. shiftMask, xK_t), sendMessage ToggleStruts)
-    -- Jump to the window that asked for attention, e.g. a Claude Code session
-    -- waiting for input (its Notification hook sets the urgency hint on the
-    -- terminal's $WINDOWID with xdotool)
+    -- Jump to the window that asked for attention.
     , ((modMask', xK_u), focusUrgent)
     -- Show or hide the sessions side panel
     , ((modMask', xK_a), spawn "agents-panel toggle")
@@ -212,20 +210,9 @@ agentsPanelClick ButtonEvent { ev_event_type = eventType, ev_window = window, ev
             return (All False)
 agentsPanelClick _ = return (All True)
 
--- Only on the work laptop, where claude-on exists (agents.nix)
-hasWorkAccount = @hasWorkAccount@
-
 keysP' =
     [ ("M-s " ++ show number, focusAgent (show number))
     | number <- [1 .. 9 :: Int]
-    ] ++
-    -- Continue the Claude Code session with this number on the work proxy or
-    -- the personal subscription (when the proxy's daily limit is spent);
-    -- claude-on tells how it went in a notification
-    [ ("M-s " ++ key ++ " " ++ show number, spawn ("claude-on " ++ account ++ " " ++ show number))
-    | hasWorkAccount
-    , (key, account) <- [("w", "work"), ("p", "personal")]
-    , number <- [1 .. 9 :: Int]
     ] ++
     [ ("M-g", switchProjectPrompt projectPrompt')
     , ("M-S-g", shiftToProjectPrompt projectPrompt')

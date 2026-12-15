@@ -33,18 +33,8 @@ def indent: "    ";
 
 def maxTaskLines: 3;
 
-# Material Design icons of Nerd Font (beyond the BMP, which jq can't escape):
-# a console window for a background shell, a calendar with a clock for a
-# cron job; not hourglasses, which already mean "working"
+# Nerd Font console icon for a background shell.
 def shellIcon: [983437] | implode;
-def cronIcon: [983280] | implode;
-
-# The schedule of a cron job: when a one-shot one fires ("13.11 06:43"), how
-# often a recurring one does ("Every 5 minutes", as CronCreate tells it)
-def cronWhen:
-  if .recurring then .schedule
-  else .nextRunAt | strflocaltime("%d.%m %H:%M")
-  end;
 
 # Lines of one thing the session waits for: an icon, then the text wrapped
 # under it, at most $maxLines of them. Not "$icon": a parameter named so is
@@ -57,32 +47,14 @@ def waitLines($glyph; $text; $maxLines):
   | map(if .key == 0 then toColumn(3.5) + ($glyph | icon | color("#268BD2")) + toColumn(6) else indent + "  " end
         + (.value | escape | questionColor));
 
-# What a finished session that will wake up by itself waits for: its
-# background shells, with how long they run (a stuck loop shows itself by a
-# big number) and their description, or the command when there is none; and
-# its cron jobs with their schedule and the start of the prompt
 def waitingLines:
-  if has("commands") then
-    [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]]
-  elif .state != "scheduled" then []
-  else
-    [ .fan[]? | select(.doneAt == null)
-      | (.startedAt / 1000 | sessions::ageText) as $age
-      | $ARGS.named.taskDescriptions[.id] as $description
-      | if $description then
-          waitLines(shellIcon; "\($age) · \($description)"; maxTaskLines)
-        else waitLines(shellIcon; "\($age) · $ \(.label // .kind)" | sessions::truncate($columns - 6); 1)
-        end
-      | .[] ]
-    + [ ($ARGS.named.sessionCrons[.daemonShort] // [])[]
-        | waitLines(cronIcon; "\(cronWhen) · \(.prompt)"; 2)[] ]
-  end;
+  [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]];
 
 # $number is what M-s <number> in xmonad jumps to
 def render($number):
   sessions::stateStyle as $style
-  | (if has("focused") then .focused else sessions::isFocused end) as $focused
-  | (sessions::sessionName | sessions::wrap($columns - 4)
+  | .focused as $focused
+  | (.name | sessions::wrap($columns - 4)
      | map(escape | if $focused then color("#\($focusColor)") else . end)) as $nameLines
   | ((.needs // "") | sessions::wrap($columns - 4)) as $questionLines
   | [ ("\($number)" | numberColor) + toColumn(1.5) + ($style.icon | icon | color($style.color)) + toColumn(4) + $nameLines[0] ]
@@ -92,19 +64,19 @@ def render($number):
     + waitingLines
     + [ indent + ([
           (if $style.known then empty else .state | tostring | escape end),
-          ((.since // sessions::stateSince) | sessions::ageText)
+          (.since | sessions::ageText)
         ] | join(" · ") | ageColor) ]
   | if $focused then map(focusStripe + .) else . end;
 
 def count($state): map(select(.state == $state)) | length;
 
 # Every line starts with the number of its session and a tab, or just a tab
-# for the header and the blank lines: agents-panel-text keeps the numbers for
+# for the header and the blank lines: codex-panel keeps the numbers for
 # a click on a line to find its session and gives conky the rest
 def ofSession($number): map("\($number)\t" + .);
 def ofNoSession: map("\t" + .);
 
-(if type == "object" then .sessions else sessions::visibleSessions end)
+.sessions
 | ([ "${font1}Агенты${font}${alignr}"
      + ([ (("" | icon) + " \(count("blocked"))" | color("#DC322F")),
           (("" | icon) + " \(count("working"))" | color("#B58900")),
