@@ -6,6 +6,7 @@
   imports =
     [ ./hardware-configuration.nix
       ./codex.nix
+      ./mcp
       ./fleet-orbit.nix
       ./nac-agent.nix
       ./ssh-fingerprint.nix
