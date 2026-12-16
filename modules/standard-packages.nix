@@ -32,6 +32,8 @@
     # binary would shadow the configured one in PATH.
     (haskellPackages.ghcWithPackages (hsPkgs: [ hsPkgs.random ]))
     git
+    git-filter-repo
+    gitleaks
     gnumake
     htop
     imagemagick
