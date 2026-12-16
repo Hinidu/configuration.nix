@@ -39,6 +39,8 @@ let
         exit 1
       fi
       export VK_AI_PROXY_TOKEN="$token"
+      # Trust the One-cloud MCP issuer in Codex without changing system roots.
+      export CODEX_CA_CERTIFICATE=${./mcp/one-cloud-root.pem}
       exec ${lib.getExe codex} "$@"
     '';
   };

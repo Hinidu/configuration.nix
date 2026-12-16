@@ -131,7 +131,7 @@ Log in to VK WorkSpace (`packages/vkworkspace.nix`) and VK Calls (the Flatpak in
    prompt. Then run `codex login` to sign in with ChatGPT. The proxy and
    ChatGPT use separate credentials (`codex.nix`).
 2. Run `rbw login`. If Bitwarden asks for an API key, run `rbw register`
-   first. Check that the vault has one entry per server, with the token
+   first. Check that the vault has one entry per local server, with the token
    in the password field. Keep secrets out of Git and the Nix store.
 
    | Server | Bitwarden entry |
@@ -141,16 +141,25 @@ Log in to VK WorkSpace (`packages/vkworkspace.nix`) and VK Calls (the Flatpak in
    | GitLab | `mcp-gitlab` |
    | YTsaurus | `ytsaurus` |
 
-3. If the desktop started before the proxy token was saved, run
+3. Connect to the corporate VPN. Complete each OAuth login in the browser.
+
+       codex mcp login one-cloud
+       codex mcp login nova
+       codex mcp login vkworkspace-assistant
+       codex mcp login discovery-portal --scopes mcp:read
+
+   The Codex wrapper loads the One-cloud root from `mcp/one-cloud-root.pem`.
+   The documentation server `docs-vk-team` needs no separate login.
+4. If the desktop started before the proxy token was saved, run
    `codex app-server daemon start`. XMonad starts it on subsequent logins.
-   Open a fresh Codex session and use `/mcp` to check the four servers.
-   The vault may prompt for an unlock when a server starts.
+   Open a fresh Codex session and use `/mcp` to check the servers.
+   The vault may prompt for an unlock when a local server starts.
 
 `mcp/default.nix` exposes all tools advertised by each server. Codex routes
 operations classified as writes to `auto_review`, which can approve them
 without asking you. Review new tools when updating the pinned packages.
 
-The user timer `check-mcp-updates.timer` checks for releases on weekdays at
+The user timer `check-mcp-updates.timer` checks local packages on weekdays at
 11:00 local time. It sends desktop notifications and leaves versions pinned.
 Check the last run with `journalctl --user -u check-mcp-updates.service`.
 
