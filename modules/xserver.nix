@@ -31,6 +31,8 @@ let
   '';
 in
 {
+  imports = [ ./weather ];
+
   # The sandbox maps root to nobody, so OpenSSH rejects the system Include.
   # Git uses the SSH agent and needs no access to ~/.ssh.
   environment.etc."codex/ssh_config".text = ''
