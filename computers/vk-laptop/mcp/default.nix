@@ -5,25 +5,12 @@ let
   nodeServer = name:
     "${packages.node}/node_modules/.bin/${name}-mcp-server";
 
-  # Allow only reviewed reads. New tools stay disabled on upgrade.
   servers = {
     jira = {
       command = nodeServer "jira";
       entry = "mcp-jira";
       token = "JIRA_TOKEN";
       env.JIRA_URL = "https://jira.vk.team";
-      tools = [
-        "get_issue"
-        "get_issue_comments"
-        "get_issue_confluence_mentions"
-        "get_issue_transitions"
-        "get_project_issues"
-        "get_user_info"
-        "get_fields"
-        "list_issue_attachments"
-        "search_issues"
-        "search_issues_page"
-      ];
     };
     confluence = {
       command = nodeServer "confluence";
@@ -33,21 +20,6 @@ let
         CONFLUENCE_URL = "https://confluence.vk.team";
         CONFLUENCE_EMAIL = "-";
       };
-      tools = [
-        "confluence_advanced_search"
-        "confluence_cql_search"
-        "confluence_get_current_user"
-        "confluence_get_footer_comments"
-        "confluence_get_inline_comments"
-        "confluence_get_page"
-        "confluence_get_page_source"
-        "confluence_get_page_versions"
-        "confluence_list_attachments"
-        "confluence_list_spaces"
-        "confluence_read_attachment_text"
-        "confluence_search_pages"
-        "confluence_search_users"
-      ];
     };
     gitlab = {
       command = nodeServer "gitlab";
@@ -57,44 +29,12 @@ let
         GITLAB_URL = "https://gitlab.corp.mail.ru";
         GITLAB_UPLOAD_ALLOWED_DIRS = "[]";
       };
-      tools = [
-        "get_branch_diff"
-        "get_commits"
-        "get_job_log"
-        "get_merge_request"
-        "get_merge_request_approvals"
-        "get_merge_request_dependencies"
-        "get_merge_request_discussions"
-        "get_merge_request_note"
-        "get_pipeline"
-        "get_pipeline_jobs"
-        "get_pipelines"
-        "get_project_info"
-        "get_repository_file_raw"
-        "list_merge_requests_page"
-        "search_users"
-      ];
     };
     yt = {
       command = "${packages.yt}/bin/mcp_yt_server";
       entry = "ytsaurus";
       token = "MCP_YT_TOKEN";
       env = { };
-      tools = [
-        "check_is_paths_exist"
-        "check_permission"
-        "common_client_get_table_schema"
-        "common_client_read_table"
-        "common_client_sample_static_table"
-        "common_client_whoami"
-        "find"
-        "get_account_property"
-        "get_attributes_account"
-        "get_attributes_account_limits_disk"
-        "get_attributes_bundle"
-        "get_attributes_pool"
-        "list_dir"
-      ];
     };
   };
 
@@ -124,7 +64,7 @@ let
       "XDG_RUNTIME_DIR", "DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS"
     ]
     startup_timeout_sec = 90
-    enabled_tools = ${builtins.toJSON server.tools}
+    default_tools_approval_mode = "writes"
     [mcp_servers.${name}.env]
     MCP_OTEL_ENABLED = "false"
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList
