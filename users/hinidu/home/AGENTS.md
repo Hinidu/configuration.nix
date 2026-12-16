@@ -101,10 +101,11 @@ briefly explain why and ask for permission before creating a worktree.
 
 ## Decisions and next actions
 
-When you need a decision, access, an action or approval from me, finish with
-the specific question or a short list of what I need to do. Use the built-in
-user-input request when available. Put the question there once, after the
-context I need to answer it. If the tool is unavailable, ask in plain text.
+If work is unfinished and you need my decision, approval, access or action
+to continue, always end with a direct question. Give me the context and any
+steps first. Ask once using the built-in user-input request when available.
+Otherwise, make the question the last sentence of your reply and end it
+with a question mark. Do not add a sign-off or emoji after it.
 Use ordinary prose without visible or hidden status markers for pending input.
 When waiting on your own work, continue until you have a result to report.
 Reserve `result:` for work that is complete and verified.
