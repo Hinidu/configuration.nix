@@ -230,4 +230,14 @@ keysP' =
     | (verdict, keyNames) <- [ ("like", ["=", "+", "S-=", "S-+", "<KP_Add>"])
                              , ("dislike", ["-", "S--", "<KP_Subtract>"]) ]
     , key <- keyNames
+    ] ++
+    [ ("M-w " ++ key, spawn ("desktop-weather " ++ command))
+    | (command, keyNames) <-
+        [ ("auto", ["a"]), ("off", ["<Space>"])
+        , ("snow", ["s"]), ("rain", ["r"]), ("leaves", ["l"])
+        , ("fireflies", ["f"]), ("seeds", ["d"]), ("garland", ["g"])
+        , ("more", ["=", "+", "S-=", "S-+", "<KP_Add>"])
+        , ("less", ["-", "S--", "<KP_Subtract>"])
+        ]
+    , key <- keyNames
     ]
