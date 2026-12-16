@@ -108,9 +108,9 @@ layoutHook' = smartBorders $ avoidStruts
     $ onWorkspaces ["im", "web"] (Full ||| Grid)
     $ Grid ||| Full ||| layoutHook def
 
--- Agent sessions side panel (conky); doesn't start a second copy on
--- restart
-startupHook' = spawn "agents-panel start"
+-- Start the shared server before Conky reads its socket. Both commands
+-- tolerate XMonad restarts. Show the panel even if Codex fails to start.
+startupHook' = spawn "codex app-server daemon start; agents-panel start"
 
 manageHook' = composeAll
     [ className =? "slack"                --> doShift "im"
