@@ -106,7 +106,7 @@ let
     text = ''
       cd ${pkgs.emptyDirectory}
       unset VK_AI_PROXY_TOKEN
-      token=$(flock "$XDG_RUNTIME_DIR/mcp-rbw.lock" \
+      token=$(flock --close "$XDG_RUNTIME_DIR/mcp-rbw.lock" \
         rbw get ${server.entry} </dev/null)
       if [[ -z "$token" || "$token" == *[[:space:]]* ]]; then
         echo "Invalid Bitwarden token for ${server.entry}" >&2
