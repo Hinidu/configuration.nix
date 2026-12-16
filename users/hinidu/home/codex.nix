@@ -28,7 +28,8 @@ in
       review all code that goes to production. I may use one-off helper scripts
       without reviewing them. I primarily use Zed to explore code and review diffs.
 
-      For uncommitted changes, open Zed's Uncommitted Changes tab in a
+      For small changes, show the diff in chat and open Zed only if I ask.
+      For larger changes or on request, open Zed's Uncommitted Changes tab in a
       separate window for each repository, including changed submodules.
       Reuse the matching window or run `zeditor --new <repo-root>`.
       On X11, use `xdotool` to activate the target Zed window and verify
