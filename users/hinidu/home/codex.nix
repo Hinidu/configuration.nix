@@ -27,6 +27,15 @@ in
       I delegate implementation to agents, including small changes. I personally
       review all code that goes to production. I may use one-off helper scripts
       without reviewing them. I primarily use Zed to explore code and review diffs.
+
+      For uncommitted changes, open Zed's Uncommitted Changes tab in a
+      separate window for each repository, including changed submodules.
+      Reuse the matching window or run `zeditor --new <repo-root>`.
+      On X11, use `xdotool` to activate the target Zed window and verify
+      focus before sending keys. Open the command palette with Ctrl+Shift+P,
+      type `git diff` and press Enter. Verify that ProjectDiff is active
+      in that workspace. Avoid temporary copies and `zeditor --diff` here.
+      If automation fails, tell me how to run `git: diff` manually.
     '' + lib.optionalString (gta != null) ''
 
       ## Git trunk
