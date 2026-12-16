@@ -106,15 +106,22 @@ def update_questions(questions, entry):
 def final_question(entry):
     if not entry or entry["type"] != "agentMessage":
         return ""
-    last_line = entry["text"].rstrip().split("\n")[-1].strip()
-    # Older sessions used an explicit marker. A plain closing question
-    # also asks for input when the agent didn't use the structured tool.
+    text = entry["text"].rstrip()
+    last_line = text.rsplit("\n", 1)[-1].strip()
+    # Older sessions used an explicit marker.
     marked = re.fullmatch(
         r"(?:\*\*)?needs input:(?:\*\*)?\s*(.+)", last_line, re.I
     )
     if marked:
         return marked[1]
-    return last_line if last_line.rstrip("*_").endswith("?") else ""
+    # The last paragraph can explain what will happen after approval.
+    # Skip inline code and stop the preview at the last question.
+    paragraph = re.split(r"\n[ \t]*\n", text)[-1].strip()
+    end = 0
+    for match in re.finditer(r"`[^`]*`|(\?[*_]*(?=\s|$))", paragraph):
+        if match[1]:
+            end = match.end()
+    return paragraph[:end]
 
 
 def last_turn_questions(server, thread, history):
@@ -328,7 +335,11 @@ def render(filters, *format_args):
     codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     control = codex_home / "app-server-control/app-server-control.sock"
     snapshot = {"sessions": [], "rows": [], "ambiguous": []}
-    history = load_snapshot().get("history", {})
+    # A new Nix store path means cached answers may need reclassification.
+    previous = load_snapshot()
+    history = (
+        previous["history"] if previous.get("renderer") == __file__ else {}
+    )
     try:
         with socket.socket(socket.AF_UNIX) as transport:
             transport.settimeout(3)
@@ -347,6 +358,7 @@ def render(filters, *format_args):
         print(error, file=sys.stderr)
         output = "Codex · сервер недоступен"
     else:
+        snapshot["renderer"] = __file__
         snapshot["history"] = history
         identifiers = loaded | {session["id"] for session in sessions}
         prefixes = set()
