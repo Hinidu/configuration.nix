@@ -183,6 +183,7 @@ like() {
 
 dislike() {
   local image id
+  notify-send --expire-time=1500 "Меняю обои…" || true
   image=$(current_image)
   if [[ -n $image ]]; then
     id=$(basename "$image")
