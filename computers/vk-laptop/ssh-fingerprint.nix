@@ -5,75 +5,43 @@
 #
 # AddKeysToAgent confirm marks the key so that ssh-agent runs SSH_ASKPASS
 # (with SSH_ASKPASS_PROMPT=confirm) before each signature; the script below
-# answers with fprintd-verify, and a dunst notification says which command
-# asks for the key (found by its connection to the agent's socket). Any other askpass request (a passphrase) goes to the usual
-# x11-ssh-askpass dialog. A key added before this took effect stays
+# answers with fprintd-verify. The notification describes a likely action
+# but never decides whether to sign. Other requests (passphrases) still go
+# to x11-ssh-askpass. A key added before this took effect stays
 # unconfirmed until it is re-added: `ssh-add -D`.
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   passphraseAskpass = "${pkgs.x11_ssh_askpass}/libexec/x11-ssh-askpass";
 
+  # Compare /proc/PID/exe to the packaged binaries, never to argv[0].
+  codex = pkgs.callPackage ../../packages/codex.nix { };
+  programs = {
+    ssh = "${config.programs.ssh.package}/bin/ssh";
+    ssh-keygen = "${config.programs.ssh.package}/bin/ssh-keygen";
+    git = "${pkgs.git}/bin/git";
+    git-lfs = "${pkgs.git-lfs}/bin/git-lfs";
+    kitty = "${pkgs.kitty}/bin/.kitty-wrapped";
+    Zed = "${pkgs.zed-editor}/libexec/.zed-editor-wrapped";
+    Codex = "${codex}/libexec/codex/bin/codex";
+  };
+
   fingerprintAskpass = pkgs.writeShellApplication {
     name = "ssh-askpass-fingerprint";
-    runtimeInputs = with pkgs; [ coreutils fprintd gawk gnugrep iproute2 libnotify ];
+    runtimeInputs = with pkgs; [ coreutils fprintd gnugrep libnotify python3 ];
     text = ''
       if [ "''${SSH_ASKPASS_PROMPT:-}" != confirm ]; then
         exec ${passphraseAskpass} "$@"
       fi
 
-      agentSocket="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent"
-
-      # The processes connected to the agent's socket right now: ssh-agent
-      # asks while the requesting client waits on its connection. `ss` lists
-      # the agent's end with the inode of the client's end, and the client's
-      # end with its process
-      agentClients() {
-        ss -xpn | awk -v socket="$agentSocket" '
-          $5 == socket { clientInodes[$8] = 1; next }
-          { lines[$6] = $0 }
-          END {
-            for (inode in clientInodes) {
-              if (match(lines[inode], /pid=[0-9]+/)) {
-                print substr(lines[inode], RSTART + 4, RLENGTH - 4)
-              }
-            }
-          }'
-      }
-
-      # A client with the processes that started it, e.g. ssh <- git push <-
-      # bash <- codex. A process can rewrite its command line, so this tells
-      # who asks in the usual case, it doesn't prove it
-      processChain() {
-        local pid=$1 depth=0 command
-        while [ "$pid" -gt 1 ] && [ "$depth" -lt 5 ] && [ -r "/proc/$pid/cmdline" ]; do
-          command=$(tr '\0' ' ' < "/proc/$pid/cmdline" | cut -c 1-100)
-          if [ "$depth" -eq 0 ]; then echo "$command"; else echo "← $command"; fi
-          pid=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status")
-          depth=$((depth + 1))
-        done
-      }
-
-      requesters=""
-      for clientPid in $(agentClients); do
-        requesters+="$(processChain "$clientPid")"$'\n\n'
-      done
-
-      # Translate OpenSSH's labels, preserving the key and any extra details.
-      prompt="''${1:-}"
-      prompt="''${prompt/#Allow use of key /Разрешить использование ключа }"
-      prompt="''${prompt/$'\nKey fingerprint '/$'\nОтпечаток ключа '}"
-      if [ -z "$requesters" ]; then
-        requesters=$'Неизвестный процесс\n\n'
-      fi
-
       # A missing notification daemon mustn't stop the check itself.
-      notification=$(notify-send --print-id --urgency=critical \
-        --app-name=ssh-agent "SSH: приложите палец к сканеру" \
-        "$requesters$prompt") || notification=""
+      notification=$(python3 -I ${./ssh-request.py} \
+        ${lib.escapeShellArg (builtins.toJSON programs)} \
+        "''${1:-}") || notification=""
 
       # Allowed only on an explicit match; no match, a timeout or a busy
       # reader (sudo or the screen locker using it) deny the signature
-      if timeout 30 fprintd-verify 2>&1 | grep -q "Verify result: verify-match"; then
+      if timeout 30 fprintd-verify 2>&1 |
+        grep -q "Verify result: verify-match"; then
         result=allowed
         message="Использование SSH-ключа разрешено"
       else
@@ -81,7 +49,8 @@ let
         message="Использование SSH-ключа запрещено"
       fi
 
-      notify-send ''${notification:+--replace-id="$notification"} --expire-time=3000 \
+      notify-send ''${notification:+--replace-id="$notification"} \
+        --expire-time=3000 \
         --app-name=ssh-agent "$message" || true
       [ "$result" = allowed ]
     '';
