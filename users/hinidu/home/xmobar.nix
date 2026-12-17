@@ -95,6 +95,11 @@ in
   programs.xmobar = {
     enable = true;
 
+    # Even at full opacity, xmobar 0.50 reads the wallpaper pixmap for
+    # pseudo-transparency. If feh frees it mid-draw, BadDrawable kills the bar.
+    package = pkgs.haskell.lib.disableCabalFlag
+      pkgs.haskellPackages.xmobar "with_xrender";
+
     # Solarized (modules/solarized.nix); xmonad feeds workspaces via the _XMONAD_LOG property
     extraConfig = ''
       Config { font = "FiraCode Nerd Font ${toString bar.font}"
