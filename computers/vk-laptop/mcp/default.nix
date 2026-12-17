@@ -39,28 +39,50 @@ let
   };
 
   remoteServers = {
-    discovery-portal =
+    discovery-portal.url =
       "https://discovery-portal.vk.team/_discovery-portal-mcp/mcp";
-    docs-vk-team = "https://mcp.aiflow.vk.team/mcp/rag-docs";
-    nova = "https://one.vk.team/_agw/mcp-gateway/mcp";
-    one-cloud = "https://mcp.cloud.vk.team/mcp";
-    vkworkspace-assistant = "https://assistant.mail.ru/mcp/";
+    docs-vk-team.url = "https://mcp.aiflow.vk.team/mcp/rag-docs";
+    nova.url = "https://one.vk.team/_agw/mcp-gateway/mcp";
+    one-cloud.url = "https://mcp.cloud.vk.team/mcp";
+    toggles = {
+      url = "https://toggles-mcp.ucp.one-infra.ru/mcp";
+      headersHelper = togglesHeaders;
+    };
+    vkworkspace-assistant.url = "https://assistant.mail.ru/mcp/";
   };
+
+  vaultEnv = builtins.toJSON [
+    "XDG_RUNTIME_DIR"
+    "DISPLAY"
+    "XAUTHORITY"
+    "DBUS_SESSION_BUS_ADDRESS"
+  ];
 
   # Serialize vault unlocks when Codex starts several servers at once.
   # Run outside the checkout to avoid loading a project's .env.
+  readToken = entry: ''
+    cd ${pkgs.emptyDirectory}
+    unset VK_AI_PROXY_TOKEN
+    token=$(flock --close "$XDG_RUNTIME_DIR/mcp-rbw.lock" \
+      rbw get ${entry} </dev/null)
+    if [[ -z "$token" || "$token" == *[[:space:]]* ]]; then
+      echo "Invalid Bitwarden token for ${entry}" >&2
+      exit 1
+    fi
+  '';
+
+  togglesHeaders = pkgs.writeShellApplication {
+    name = "mcp-toggles-headers";
+    runtimeInputs = [ pkgs.rbw pkgs.util-linux pkgs.jq ];
+    text = readToken "mcp-toggles" + ''
+      jq -Rn '{Authorization: ("Bearer " + input)}' <<< "$token"
+    '';
+  };
+
   launcher = name: server: pkgs.writeShellApplication {
     name = "mcp-${name}";
     runtimeInputs = [ pkgs.rbw pkgs.util-linux ];
-    text = ''
-      cd ${pkgs.emptyDirectory}
-      unset VK_AI_PROXY_TOKEN
-      token=$(flock --close "$XDG_RUNTIME_DIR/mcp-rbw.lock" \
-        rbw get ${server.entry} </dev/null)
-      if [[ -z "$token" || "$token" == *[[:space:]]* ]]; then
-        echo "Invalid Bitwarden token for ${server.entry}" >&2
-        exit 1
-      fi
+    text = readToken server.entry + ''
       export ${server.token}="$token"
       exec ${server.command}
     '';
@@ -71,9 +93,7 @@ let
   localServerConfig = name: server: ''
     [mcp_servers.${name}]
     command = "${lib.getExe (launcher name server)}"
-    env_vars = [
-      "XDG_RUNTIME_DIR", "DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS"
-    ]
+    env_vars = ${vaultEnv}
     startup_timeout_sec = 90
     default_tools_approval_mode = ${builtins.toJSON approvalMode}
     [mcp_servers.${name}.env]
@@ -82,10 +102,14 @@ let
       (key: value: "${key} = ${builtins.toJSON value}") server.env)}
   '';
 
-  remoteServerConfig = name: url: ''
+  remoteServerConfig = name: server: ''
     [mcp_servers.${name}]
-    url = ${builtins.toJSON url}
+    url = ${builtins.toJSON server.url}
     default_tools_approval_mode = ${builtins.toJSON approvalMode}
+  '' + lib.optionalString (server ? headersHelper) ''
+    http_headers_helper = "${lib.getExe server.headersHelper}"
+    http_headers_helper_env_vars = ${vaultEnv}
+    startup_timeout_sec = 90
   '';
 
   checker = pkgs.writeShellApplication {

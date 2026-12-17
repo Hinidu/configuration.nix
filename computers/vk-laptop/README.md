@@ -131,14 +131,16 @@ Log in to VK WorkSpace (`packages/vkworkspace.nix`) and VK Calls (the Flatpak in
    prompt. Then run `codex login` to sign in with ChatGPT. The proxy and
    ChatGPT use separate credentials (`codex.nix`).
 2. Run `rbw login`. If Bitwarden asks for an API key, run `rbw register`
-   first. Check that the vault has one entry per local server, with the token
+   first. Check that the vault has one entry per server below, with the token
    in the password field. Keep secrets out of Git and the Nix store.
+   Create the Toggles token under Tokens at https://toggles.vk.team.
 
    | Server | Bitwarden entry |
    | --- | --- |
    | Jira | `mcp-jira` |
    | Confluence | `mcp-confluence` |
    | GitLab | `mcp-gitlab` |
+   | Toggles | `mcp-toggles` |
    | YTsaurus | `ytsaurus` |
 
 3. Connect to the corporate VPN. Complete each OAuth login in the browser.
@@ -153,7 +155,7 @@ Log in to VK WorkSpace (`packages/vkworkspace.nix`) and VK Calls (the Flatpak in
 4. If the desktop started before the proxy token was saved, run
    `codex app-server daemon start`. XMonad starts it on subsequent logins.
    Open a fresh Codex session and use `/mcp` to check the servers.
-   The vault may prompt for an unlock when a local server starts.
+   The vault may prompt for an unlock when a server connects.
 
 `mcp/default.nix` exposes all tools advertised by each server. Codex routes
 operations classified as writes to `auto_review`, which can approve them
