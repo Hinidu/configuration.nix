@@ -28,9 +28,14 @@ in
       review all code that goes to production. I may use one-off helper scripts
       without reviewing them. I primarily use Zed to explore code and review diffs.
 
-      For small changes, show the diff in chat and open Zed only if I ask.
-      For larger changes or on request, open Zed's Uncommitted Changes tab in a
-      separate window for each repository, including changed submodules.
+      Never open or focus Zed without my explicit request for this review.
+      Show small diffs in chat. For larger diffs, summarize the changes and
+      use the built-in user-input request to offer "Открыть в Zed" and
+      "Показать в чате". If unavailable, ask in chat. Wait for my choice.
+      Ask for commit approval separately after showing the diff.
+
+      When I choose Zed or ask for it directly, open Uncommitted Changes
+      in a separate window for each repository, including changed submodules.
       Reuse the matching window or run `zeditor --new <repo-root>`.
       On X11, use `xdotool` to activate the target Zed window and verify
       focus before sending keys. Open the command palette with Ctrl+Shift+P,
