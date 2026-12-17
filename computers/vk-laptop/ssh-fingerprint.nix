@@ -58,22 +58,31 @@ let
         requesters+="$(processChain "$clientPid")"$'\n\n'
       done
 
-      # $1 is ssh-agent's question, naming the key. A missing notification
-      # daemon mustn't stop the check itself
-      notification=$(notify-send --print-id --urgency=critical --app-name=ssh-agent \
-        "SSH key requested: touch the fingerprint reader" \
-        "''${requesters:-Unknown process}''${1:-}") || notification=""
+      # Translate OpenSSH's labels, preserving the key and any extra details.
+      prompt="''${1:-}"
+      prompt="''${prompt/#Allow use of key /Разрешить использование ключа }"
+      prompt="''${prompt/$'\nKey fingerprint '/$'\nОтпечаток ключа '}"
+      if [ -z "$requesters" ]; then
+        requesters=$'Неизвестный процесс\n\n'
+      fi
+
+      # A missing notification daemon mustn't stop the check itself.
+      notification=$(notify-send --print-id --urgency=critical \
+        --app-name=ssh-agent "SSH: приложите палец к сканеру" \
+        "$requesters$prompt") || notification=""
 
       # Allowed only on an explicit match; no match, a timeout or a busy
       # reader (sudo or the screen locker using it) deny the signature
       if timeout 30 fprintd-verify 2>&1 | grep -q "Verify result: verify-match"; then
         result=allowed
+        message="Использование SSH-ключа разрешено"
       else
         result=denied
+        message="Использование SSH-ключа запрещено"
       fi
 
       notify-send ''${notification:+--replace-id="$notification"} --expire-time=3000 \
-        --app-name=ssh-agent "SSH key use $result" || true
+        --app-name=ssh-agent "$message" || true
       [ "$result" = allowed ]
     '';
   };

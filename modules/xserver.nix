@@ -284,14 +284,16 @@ in
         width=$((width / 2 * 2))
         height=$((height / 2 * 2))
         if [ "$width" -lt 2 ] || [ "$height" -lt 2 ]; then
-          notify-send --urgency=critical "Screen recording" "The selected area is too small: ''${geometry}"
+          notify-send --urgency=critical "Запись экрана" \
+            "Выбрана слишком маленькая область ($geometry)"
           exit 1
         fi
 
         mkdir -p ~/screenshots
         output=~/screenshots/$(date +%Y-%m-%d-%H%M%S)_''${width}x''${height}.mp4
         # Short-lived, since it may fall into the recorded area
-        notify-send --expire-time=1000 "Screen recording" "Started, Shift+Print stops it"
+        notify-send --expire-time=1000 "Запись экрана" \
+          "Идёт запись. Остановить — Shift+Print."
         ffmpeg -nostdin -loglevel error \
           -f x11grab -framerate 30 -video_size "''${width}x''${height}" -i "$DISPLAY+$left,$top" \
           -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -movflags +faststart \
@@ -304,9 +306,10 @@ in
         wait "$recorder_pid" || exit_code=$?
         rm -f "$pid_file"
         if [ "$exit_code" -eq 0 ] || [ "$exit_code" -eq 255 ]; then
-          notify-send "Screen recording" "Saved $output"
+          notify-send "Запись экрана" "Видео сохранено в $output"
         else
-          notify-send --urgency=critical "Screen recording" "ffmpeg failed with code $exit_code: $(tail -n 5 "$log_file")"
+          notify-send --urgency=critical "Запись экрана" \
+            "Ошибка ffmpeg (код $exit_code)"$'\n'"$(tail -n 5 "$log_file")"
           exit "$exit_code"
         fi
       '';
