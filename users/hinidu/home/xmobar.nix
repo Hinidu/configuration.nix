@@ -6,8 +6,24 @@ let
   devices = osConfig.devices;
   bar = display.bars.main;
 
+  notificationStyle = frameColor: {
+    background = colors.background;
+    foreground = colors.emphasis;
+    frame_color = frameColor;
+  };
+
   # Nerd Font glyph by its hex code point (BMP only)
   glyph = codePoint: builtins.fromJSON ''"\u${codePoint}"'';
+
+  notificationText = "<b>%s</b>\\n%b";
+  withIcon = color: codePoint:
+    "<span font='FiraCode Nerd Font 13' foreground='${color}'>"
+    + "${glyph codePoint}</span>   ${notificationText}";
+  scriptNotification = summary: color: codePoint: {
+    appname = "notify-send";
+    inherit summary;
+    format = withIcon color codePoint;
+  };
 
   # Weather sky conditions reported by METAR stations -> Nerd Font weather icons
   skyIcons = {
@@ -39,7 +55,42 @@ let
 in
 {
   # Notification daemon, needed for notify-send (low battery warning and others)
-  services.dunst.enable = true;
+  services.dunst = {
+    enable = true;
+    settings = {
+      global = {
+        # Dunst scales these sizes with Xft.dpi on X11.
+        width = 370;
+        offset = "(16, 39)";
+        padding = 13;
+        horizontal_padding = 17;
+        corner_radius = 10;
+        frame_width = 1;
+        # Transparent gaps between notifications require a compositor.
+        separator_height = 1;
+        font = "Sans 10";
+        max_icon_size = 32;
+      };
+      urgency_low = notificationStyle colors.secondary;
+      urgency_normal = notificationStyle colors.cyan;
+      urgency_critical = notificationStyle colors.red;
+
+      # Home Manager sorts rules by name. Keep them after [global].
+      lowBattery = scriptNotification "Батарея почти разряжена"
+        colors.red "f244";
+      recording = scriptNotification "Запись экрана" colors.cyan "f03d";
+      wallpaper = scriptNotification "Обои *сохранены" colors.blue "f03e";
+      panel = scriptNotification "Codex" colors.orange "f120";
+      updates = scriptNotification "Доступны обновления MCP"
+        colors.green "f019";
+      updateError = scriptNotification "Проверка MCP не завершена"
+        colors.orange "f071";
+      ssh = {
+        appname = "ssh-agent";
+        format = withIcon colors.yellow "f084";
+      };
+    };
+  };
 
   programs.xmobar = {
     enable = true;
