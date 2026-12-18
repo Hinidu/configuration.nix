@@ -100,6 +100,9 @@ in
   services.libinput.enable = false;
 
   # Enable the X11 windowing system.
+  # Home Manager publishes the GTK color scheme via GSettings.
+  programs.dconf.enable = true;
+
   services.xserver = {
     enable = true;
 

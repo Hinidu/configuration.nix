@@ -3,6 +3,7 @@
 {
   imports = [
     ./agents.nix
+    ./appearance.nix
     ./codex.nix
     ./fish.nix
     ./git.nix
