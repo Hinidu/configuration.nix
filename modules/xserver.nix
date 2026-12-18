@@ -252,6 +252,12 @@ in
       exec ${unityhub}/bin/unityhub "$@"
     '')
 
+    (writeShellApplication {
+      name = "media-keys";
+      runtimeInputs = [ brightnessctl libnotify pamixer util-linux ];
+      text = builtins.readFile ./media-keys.sh;
+    })
+
     # Screen recording for Shift+Print in xmonad: the first run selects an area
     # (or a window by click) and records it to ~/screenshots/*.mp4, the next
     # one stops the recording. H.264 without sound, which Telegram, Slack and

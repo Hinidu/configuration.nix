@@ -16,9 +16,20 @@ let
   glyph = codePoint: builtins.fromJSON ''"\u${codePoint}"'';
 
   notificationText = "<b>%s</b>\\n%b";
-  withIcon = color: codePoint:
+  notificationIcon = color: codePoint:
     "<span font='FiraCode Nerd Font 13' foreground='${color}'>"
-    + "${glyph codePoint}</span>   ${notificationText}";
+    + "${glyph codePoint}</span>   ";
+  withIcon = color: codePoint:
+    notificationIcon color codePoint + notificationText;
+  indicator = summary: color: codePoint: {
+    appname = "media-keys";
+    inherit summary;
+    set_stack_tag = "media-keys";
+    history_ignore = true;
+    highlight = color;
+    frame_color = color;
+    format = notificationIcon color codePoint + "  <b>%s</b>   %n%%";
+  };
   scriptNotification = summary: color: codePoint: {
     appname = "notify-send";
     inherit summary;
@@ -94,6 +105,9 @@ in
         horizontal_padding = 17;
         corner_radius = 10;
         frame_width = 1;
+        progress_bar_height = 8;
+        progress_bar_max_width = 334;
+        progress_bar_corner_radius = 4;
         # Transparent gaps between notifications require a compositor.
         separator_height = 1;
         font = "Sans 10";
@@ -104,6 +118,10 @@ in
       urgency_critical = notificationStyle colors.red;
 
       # Home Manager sorts rules by name. Keep them after [global].
+      # Sort after urgency_normal so its frame color does not override ours.
+      visualBrightness = indicator "Яркость" colors.yellow "f185";
+      visualVolume = indicator "Громкость" colors.blue "f028";
+      visualMuted = indicator "Звук выключен" colors.red "f026";
       lowBattery = scriptNotification "Батарея почти разряжена"
         colors.red "f244";
       recording = scriptNotification "Запись экрана" colors.cyan "f03d";

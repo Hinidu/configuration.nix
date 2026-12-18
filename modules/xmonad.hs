@@ -184,11 +184,11 @@ keys' =
     , ((modMask', xK_Print), screenshot "--focused --border")
     -- Starts recording a selected area to ~/screenshots, pressed again stops it
     , ((shiftMask, xK_Print), spawn "screen-record")
-    , ((0, xF86XK_MonBrightnessDown), spawn "brightnessctl set 10%-")
-    , ((0, xF86XK_MonBrightnessUp), spawn "brightnessctl set +10%")
-    , ((0, xF86XK_AudioLowerVolume), spawn "pamixer -d 5")
-    , ((0, xF86XK_AudioRaiseVolume), spawn "pamixer -i 5")
-    , ((0, xF86XK_AudioMute), spawn "pamixer -t")
+    , ((0, xF86XK_MonBrightnessDown), spawn "media-keys brightness-down")
+    , ((0, xF86XK_MonBrightnessUp), spawn "media-keys brightness-up")
+    , ((0, xF86XK_AudioLowerVolume), spawn "media-keys volume-down")
+    , ((0, xF86XK_AudioRaiseVolume), spawn "media-keys volume-up")
+    , ((0, xF86XK_AudioMute), spawn "media-keys mute")
     , ((modMask', xK_m), touchpad True)
     , ((modMask' .|. shiftMask, xK_m), touchpad False)
     ]
