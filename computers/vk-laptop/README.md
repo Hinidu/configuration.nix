@@ -156,6 +156,11 @@ Log in to VK WorkSpace (`packages/vkworkspace.nix`) and VK Calls (the Flatpak in
    `codex app-server daemon start`. XMonad starts it on subsequent logins.
    Open a fresh Codex session and use `/mcp` to check the servers.
    The vault may prompt for an unlock when a server connects.
+5. Ask Codex to call `vk-calls.authenticate` with profile `corporate`.
+   Sign in with VK ID in the Chrome window. Use `personal` for a separate
+   personal session. VK Calls stores sessions locally outside the Nix store.
+   Ask Codex to run `list_calls` to check access to your transcripts and
+   those shared in call chats you belong to.
 
 `mcp/default.nix` exposes all tools advertised by each server. Codex routes
 operations classified as writes to `auto_review`, which can approve them

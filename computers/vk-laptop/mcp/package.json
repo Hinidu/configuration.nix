@@ -5,6 +5,7 @@
   "dependencies": {
     "@mcp-servers/confluence": "4.8.1",
     "@mcp-servers/gitlab": "4.8.1",
-    "@mcp-servers/jira": "4.8.1"
+    "@mcp-servers/jira": "4.8.1",
+    "@mcp-servers/vk-calls": "0.5.1"
   }
 }

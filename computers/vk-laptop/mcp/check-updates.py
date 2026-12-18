@@ -14,6 +14,11 @@ CATALOG = (
     "mcp-setup-dialog/catalog.json"
 )
 PYPI = "https://pypi.org/pypi/ytsaurus-mcp/json"
+VK_CALLS = "@mcp-servers/vk-calls"
+VK_CALLS_REGISTRY = (
+    "https://nexus.vkteam.ru/repository/npm-rustore-mcp-servers/"
+    "@mcp-servers%2fvk-calls"
+)
 
 
 def fetch(url):
@@ -36,6 +41,14 @@ def check(package_path, wheels_path):
     def compare(name, pinned, latest):
         if version(latest) > version(pinned):
             updates.append(f"{name}: {pinned} → {latest}")
+
+    # RuStore publishes VK Calls separately from the launcher catalog.
+    calls_version = packages.pop(VK_CALLS)
+    try:
+        latest = fetch(VK_CALLS_REGISTRY)["dist-tags"]["latest"]
+        compare(VK_CALLS, calls_version, latest)
+    except (OSError, HTTPException, KeyError, TypeError, ValueError) as error:
+        failures.append(f"VK Calls: {error}")
 
     try:
         catalog = fetch(CATALOG)["packages"]

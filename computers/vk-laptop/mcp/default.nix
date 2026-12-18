@@ -30,6 +30,13 @@ let
         GITLAB_UPLOAD_ALLOWED_DIRS = "[]";
       };
     };
+    vk-calls = {
+      command = nodeServer "vk-calls";
+      env.VK_CALLS_MCP_CHROMIUM_PATH =
+        "${pkgs.google-chrome}/bin/google-chrome-stable";
+      # VK ID allows ten minutes for interactive sign-in.
+      toolTimeout = 630;
+    };
     yt = {
       command = "${packages.yt}/bin/mcp_yt_server";
       entry = "ytsaurus";
@@ -51,18 +58,21 @@ let
     vkworkspace-assistant.url = "https://assistant.mail.ru/mcp/";
   };
 
-  vaultEnv = builtins.toJSON [
+  desktopEnv = builtins.toJSON [
     "XDG_RUNTIME_DIR"
     "DISPLAY"
     "XAUTHORITY"
     "DBUS_SESSION_BUS_ADDRESS"
   ];
 
-  # Serialize vault unlocks when Codex starts several servers at once.
   # Run outside the checkout to avoid loading a project's .env.
-  readToken = entry: ''
+  prepareEnv = ''
     cd ${pkgs.emptyDirectory}
     unset VK_AI_PROXY_TOKEN
+  '';
+
+  # Serialize vault unlocks when Codex starts several servers at once.
+  readToken = entry: ''
     token=$(flock --close "$XDG_RUNTIME_DIR/mcp-rbw.lock" \
       rbw get ${entry} </dev/null)
     if [[ -z "$token" || "$token" == *[[:space:]]* ]]; then
@@ -74,18 +84,19 @@ let
   togglesHeaders = pkgs.writeShellApplication {
     name = "mcp-toggles-headers";
     runtimeInputs = [ pkgs.rbw pkgs.util-linux pkgs.jq ];
-    text = readToken "mcp-toggles" + ''
+    text = prepareEnv + readToken "mcp-toggles" + ''
       jq -Rn '{Authorization: ("Bearer " + input)}' <<< "$token"
     '';
   };
 
   launcher = name: server: pkgs.writeShellApplication {
     name = "mcp-${name}";
-    runtimeInputs = [ pkgs.rbw pkgs.util-linux ];
-    text = readToken server.entry + ''
+    runtimeInputs = lib.optionals (server ? entry) [ pkgs.rbw pkgs.util-linux ];
+    text = prepareEnv
+      + lib.optionalString (server ? entry) (readToken server.entry + ''
       export ${server.token}="$token"
-      exec ${server.command}
-    '';
+    '')
+      + "exec ${server.command}";
   };
 
   approvalMode = "writes";
@@ -93,8 +104,10 @@ let
   localServerConfig = name: server: ''
     [mcp_servers.${name}]
     command = "${lib.getExe (launcher name server)}"
-    env_vars = ${vaultEnv}
+    env_vars = ${desktopEnv}
     startup_timeout_sec = 90
+    ${lib.optionalString (server ? toolTimeout)
+      "tool_timeout_sec = ${toString server.toolTimeout}"}
     default_tools_approval_mode = ${builtins.toJSON approvalMode}
     [mcp_servers.${name}.env]
     MCP_OTEL_ENABLED = "false"
@@ -108,7 +121,7 @@ let
     default_tools_approval_mode = ${builtins.toJSON approvalMode}
   '' + lib.optionalString (server ? headersHelper) ''
     http_headers_helper = "${lib.getExe server.headersHelper}"
-    http_headers_helper_env_vars = ${vaultEnv}
+    http_headers_helper_env_vars = ${desktopEnv}
     startup_timeout_sec = 90
   '';
 
