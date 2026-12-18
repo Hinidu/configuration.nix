@@ -16,6 +16,7 @@ in
     # Dark uses shifted iTerm colors and a bright black that merges with the
     # background. The layout follows kitty-themes' Solarized_Light.
     settings = {
+      window_padding_width = 6;
       foreground = colors.body;
       background = colors.background;
       selection_foreground = colors.emphasis;

@@ -195,6 +195,7 @@ in
       config = builtins.replaceStrings
         [
           "@underlineWidth@"
+          "@halfWindowGap@"
           "@projects@"
           "@promptFont@"
           "@promptHeight@"
@@ -206,6 +207,7 @@ in
         ]
         [
           (toString bars.underlineWidth)
+          (toString (config.display.pixels 2.5))
           haskellProjects
           (toString bars.main.font)
           (toString bars.main.height)

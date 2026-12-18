@@ -1,3 +1,4 @@
+{-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE UnicodeSyntax #-}
 
 import XMonad
@@ -9,10 +10,12 @@ import XMonad.Hooks.StatusBar
 import XMonad.Hooks.StatusBar.PP
 import XMonad.Hooks.UrgencyHook
 import XMonad.Layout.Grid
+import XMonad.Layout.LayoutModifier (LayoutModifier (..), ModifiedLayout (..))
 import XMonad.Layout.NoBorders (smartBorders)
 import XMonad.Layout.PerWorkspace (onWorkspaces)
 import XMonad.Prompt
 import XMonad.Util.EZConfig (additionalKeys, additionalKeysP)
+import qualified XMonad.Util.Rectangle as R
 import XMonad.Util.Run (runProcessWithInput)
 import qualified XMonad.StackSet as W
 import Data.List (isPrefixOf)
@@ -104,8 +107,23 @@ xmobarPP' = xmobarPP
 
 urgentConfig = UrgencyConfig { suppressWhen = Focused, remindWhen = Dont }
 
+-- Each tile contributes half the gap on shared edges. Leave the edges
+-- of the usable area flush with the screen, xmobar and Conky.
+data InnerGaps window = InnerGaps deriving (Read, Show)
+
+instance LayoutModifier InnerGaps window where
+    pureModifier _ area _ tiles = (map (fmap inset) tiles, Nothing)
+      where
+        bounds = R.pixelsToCoordinates area
+        inset tile = R.withBorder (gap R.point_y1) (gap R.point_y2)
+                                  (gap R.point_x2) (gap R.point_x1) 2 tile
+          where
+            edges = R.pixelsToCoordinates tile
+            gap edge = if edge edges == edge bounds then 0 else @halfWindowGap@
+
 -- Project workspaces are mostly a handful of terminals, so a grid comes first
 layoutHook' = smartBorders $ avoidStruts
+    $ ModifiedLayout InnerGaps
     $ onWorkspaces ["im", "web"] (Full ||| Grid)
     $ Grid ||| Full ||| layoutHook def
 
