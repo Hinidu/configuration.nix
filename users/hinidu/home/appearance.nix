@@ -2,10 +2,7 @@
 
 let
   inherit (osConfig.solarized) colors variant;
-  dark = variant == "dark";
-  contrast = if dark then colors.base2 else colors.base02;
-  selected = if dark then "#124653" else "#d4e4df";
-  accent = if dark then colors.cyan else "#13746e";
+  inherit (colors) contrast selected accent;
 
   # Preserve the toolkit's warning colors and suggested actions.
   button = "button:not(.destructive-action):not(.suggested-action)";

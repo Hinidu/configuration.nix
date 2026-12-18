@@ -26,7 +26,7 @@ let
     green = "#859900";
   };
 
-  # The variants differ only in which base tone plays which role
+  # GTK and Zed share a softer selection tint and a legible light accent.
   roles = {
     light = {
       background = tones.base3;
@@ -34,6 +34,9 @@ let
       secondary = tones.base1;
       body = tones.base00;
       emphasis = tones.base01;
+      contrast = tones.base02;
+      selected = "#d4e4df";
+      accent = "#13746e";
     };
     dark = {
       background = tones.base03;
@@ -41,6 +44,9 @@ let
       secondary = tones.base01;
       body = tones.base0;
       emphasis = tones.base1;
+      contrast = tones.base2;
+      selected = "#124653";
+      accent = accents.cyan;
     };
   };
 in

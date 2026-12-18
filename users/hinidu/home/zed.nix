@@ -1,15 +1,28 @@
-{ config, pkgs, ... }:
+{ config, lib, osConfig, ... }:
 
-# settings.json is a read-only link into the store: change settings here, not from Zed's UI.
+let
+  classic = import ./zed-theme.nix {
+    inherit lib;
+    kitty = config.programs.kitty.settings;
+    inherit (osConfig.solarized) colors variant;
+  };
+in
+
+# Home Manager owns settings.json. Change settings here, not in Zed.
 {
   programs.zed-editor = {
     enable = true;
     mutableUserSettings = false;
+    themes.solarized-classic = {
+      name = classic.name;
+      author = "hinidu";
+      themes = [ classic ];
+    };
     userSettings = {
       vim_mode = true;
       relative_line_numbers = "enabled";
 
-      theme = "Ayu Mirage";
+      theme = classic.name;
 
       project_panel.dock = "left";
       outline_panel.dock = "left";
