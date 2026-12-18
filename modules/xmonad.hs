@@ -95,10 +95,11 @@ xmobar' = statusBarProp "@xmobarAfterAudio@" (pure xmobarPP')
 
 xmobarPP' = xmobarPP
     -- The underline width is put in by modules/xserver.nix from the screen's dpi
-    { ppCurrent = xmobarBorder "Bottom" "#859900" @underlineWidth@ . xmobarColor "#859900" ""
+    { ppCurrent = xmobarBorder "Bottom" "@green@" @underlineWidth@
     , ppUrgent  = xmobarColor "#dc322f" "" . wrap "[" "]" . xmobarStrip
     , ppTitle   = const ""
-    , ppSep     = xmobarColor "#268bd2" "" " <+> "
+    , ppSep     = "  "
+    , ppLayout  = wrap "<fn=1>" "</fn>"
     }
 
 urgentConfig = UrgencyConfig { suppressWhen = Focused, remindWhen = Dont }

@@ -12,10 +12,10 @@ let
   pixels = points: builtins.floor (points * cfg.dpi / 72.0 + 0.5);
 
   # xmobar's automatic height ignores dpi and clips the text, so a bar gets
-  # 1.73 of its font size: 48 px for 10 pt at 200 dpi
+  # 2.14 times its font size (50 px for 10 pt at 168 dpi)
   bar = fontPoints: {
     font = fontPoints;
-    height = pixels (fontPoints * 1.73);
+    height = pixels (fontPoints * 2.14);
   };
 in
 {

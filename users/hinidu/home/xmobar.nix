@@ -44,6 +44,34 @@ let
     pkgs.lib.mapAttrsToList (condition: icon: ''("${condition}", "${icon}")'') skyIcons
   );
 
+  icon = color: codePoint: "<fc=${color}>${glyph codePoint}</fc>";
+  cores = builtins.concatStringsSep "" (
+    pkgs.lib.genList (core: "<vbar${toString core}>") 8
+  );
+  cpuBars = "<box type=Bottom color=${colors.secondary}>${cores}</box>";
+  clockColor =
+    if osConfig.solarized.variant == "dark"
+    then colors.base2 else colors.base02;
+  # -T clips the whole field. Pad after the name so even "X" stays
+  # next to its value, and only the name can be cut short.
+  processField = value: width:
+    let
+      padding = pkgs.lib.replicate width " ";
+      template = "${value} <name1>" + builtins.concatStringsSep "" padding;
+    in
+    ''"-t", "${template}", "-T", "${toString width}"'';
+
+  separator = " <fc=${colors.secondary}>│</fc> ";
+  groups = builtins.concatStringsSep separator [
+    "<fn=1>%uptime% </fn>%multicpu% <fn=1>%top% </fn>%coretemp%"
+    "%memory% <fn=1>%topmem%  %swap%  %disku%</fn>"
+    "%${devices.wifiInterface}wi% <fn=1>%dynnetwork%</fn>"
+    "%alsa:default:Master%  %battery%"
+    "%UMKK% %date%"
+    "${glyph "f11c"}  %kbd%"
+  ];
+  logo = "<fn=2>${icon colors.violet "f313"}</fn>";
+
   lowBatteryAction = pkgs.writeShellScript "xmobar-low-battery" ''
     # A fixed replace id keeps a single notification instead of one per refresh.
     # xmobar runs this on every refresh while discharging, and never on AC, so
@@ -117,94 +145,78 @@ in
              , overrideRedirect = False
              , persistent = False
              , border = NoBorder
-             , commands = [ Run Uptime ["--template", "<fc=#2AA198>${glyph "f011"}</fc> <days>:<hours>:<minutes>"] 600
-                          -- One bar per core; underlined so idle (empty) cores still show their slot
-                          , Run MultiCpu [ "--template", "<fc=#B58900>${glyph "f2db"}</fc> <box type=Bottom color=${colors.secondary}><vbar0><vbar1><vbar2><vbar3><vbar4><vbar5><vbar6><vbar7></box>"
-                                         , "--Low", "20"
-                                         , "--High", "50"
-                                         , "--normal", "#B58900"
-                                         , "--high", "#DC322F"
-                                         ] 10
-                          -- Above the core count (8) means processes are queuing up
-                          , Run Load [ "--template", "<fn=1><load1></fn>"
-                                     , "--ddigits", "1"
-                                     , "--Low", "4"
-                                     , "--High", "8"
-                                     , "--normal", "#B58900"
-                                     , "--high", "#DC322F"
-                                     ] 50
-                          -- A low frequency under load means thermal throttling
-                          , Run CpuFreq ["--template", "<fn=1><avg>G</fn>", "--ddigits", "1"] 50
-                          -- The hungriest processes, to know whom to calm down when the laptop chokes;
-                          -- CPU is per core like in top, so 100 means one core fully busy
-                          , Run TopProc [ "--template", "<fc=${colors.secondary}>(</fc><both1><fc=${colors.secondary}>)</fc>"
-                                        , "--High", "50"
-                                        , "--high", "#DC322F"
-                                        ] 20
-                          , Run TopMem [ "--template", "<fc=${colors.secondary}>(</fc><both1><fc=${colors.secondary}>)</fc>"
-                                       -- Percent of total RAM
-                                       , "--High", "20"
-                                       , "--high", "#DC322F"
-                                       ] 20
-                          , Run CoreTemp ["-t", "<fc=#B58900>${glyph "f2c9"}</fc> <core0>°"] 60
-                          , Run Memory [ "--template", "<fc=#D33682>${glyph "efc5"}</fc> <usedratio>%"
-                                       , "--Low", "50"
-                                       , "--High", "80"
-                                       , "--normal", "#B58900"
-                                       , "--high", "#DC322F"
-                                       ] 10
-                          -- Heavy swapping is the usual reason the laptop barely breathes
-                          , Run Swap [ "--template", "<fc=#D33682>${glyph "f0ec"}</fc> <usedratio>%"
-                                     , "--Low", "10"
-                                     , "--High", "50"
-                                     , "--normal", "#B58900"
-                                     , "--high", "#DC322F"
-                                     ] 50
-                          -- Orange like the Wi-Fi it sticks to
-                          , Run DynNetwork ["-t", "<fc=${colors.orange}>${glyph "f063"}</fc> <rx> <fc=${colors.orange}>${glyph "f062"}</fc> <tx>"] 10
-                          , Run Wireless "${devices.wifiInterface}" ["-t", "<fc=#CB4B16>${glyph "f1eb"} <essid></fc>"] 60
-                          , Run DiskU [("/", "<fc=#DC322F>${glyph "f0a0"}</fc> <usedp>%")] [] 100
-                          , Run Alsa "default" "Master" [ "--template", "<status> <volume>%"
-                                                        , "--"
-                                                        , "--alsactl=${pkgs.alsa-utils}/bin/alsactl"
-                                                        , "-O", "${glyph "f028"}"
-                                                        , "-o", "${glyph "f026"}"
-                                                        , "-C", "#268bd2"
-                                                        , "-c", "#DC322F"
-                                                        ]
-                          , Run Battery [ "--template", "<acstatus> <left>% (<timeleft>)"
-                                        , "--Low", "10"
-                                        , "--High", "80"
-                                        , "--low", "#DC322F"
-                                        , "--normal", "#B58900"
-                                        , "--high", "#859900"
-                                        , "--"
-                                        , "-O", "<fc=#268bd2>${glyph "f1e6"}</fc>"
-                                        , "-i", "<fc=#268bd2>${glyph "f1e6"}</fc>"
-                                        , "-o", "<fc=#268bd2>${glyph "f242"}</fc>"
-                                        , "-A", "10"
-                                        -- xmobar defaults to AC/online and silently
-                                        -- treats a missing file as being on battery
-                                        , "-f", "${devices.acAdapter}/online"
-                                        , "-a", "${lowBatteryAction}"
-                                        ] 50
-                          , Run Date "<fc=#CB4B16>${glyph "f017"} %a %d.%m %H:%M</fc>" "date" 100
-                          , Run WeatherX "UMKK" [${skyIconPairs}]
-                                                [ "--template", "<fc=${colors.cyan}><skyConditionS></fc> <tempC>°"
-                                                , "--Low", "10"
-                                                , "--High", "20"
-                                                , "--low", "#268BD2"
-                                                , "--normal", "#B58900"
-                                                , "--high", "#DC322F"
-                                                ] 600
-                          , Run Kbd [("us", "US"), ("ru", "RU")]
-                          , Run XMonadLog
-                          ]
+             , commands =
+               [ Run Uptime
+                   [ "-t", "${glyph "f011"} <days>:<hours>:<minutes>"
+                   , "-m", "2", "-c", "0"
+                   ] 600
+               -- Keep the baseline visible even when all cores are idle.
+               , Run MultiCpu
+                   [ "-t", "${icon colors.yellow "f2db"} ${cpuBars}"
+                   , "-L", "20", "-H", "50"
+                   , "-n", "${colors.yellow}", "-h", "${colors.red}"
+                   ] 10
+               -- CPU is per core, TopMem compares RSS to summed process RSS.
+               , Run TopProc
+                   [ ${processField "<cpu1>%" 19}
+                   , "-H", "50", "-h", "${colors.red}"
+                   ] 20
+               , Run TopMem
+                   [ ${processField "<mem1>" 20}
+                   , "-H", "20", "-h", "${colors.red}"
+                   ] 20
+               , Run CoreTemp ["-t", "${glyph "f2c9"} <core0>°", "-m", "2"] 60
+               , Run Memory
+                   [ "-t", "${icon colors.magenta "efc5"} <usedratio>%"
+                   , "-p", "3", "-L", "50", "-H", "80"
+                   , "-n", "${colors.yellow}", "-h", "${colors.red}"
+                   ] 10
+               , Run Swap
+                   [ "-t", "${glyph "f0ec"}<usedratio>%"
+                   , "-p", "3", "-L", "10", "-H", "50"
+                   , "-n", "${colors.yellow}", "-h", "${colors.red}"
+                   ] 50
+               , Run DiskU [("/", "${glyph "f0a0"}<usedp>%")] ["-p", "3"] 100
+               -- Minimum widths keep large transfer rates intact.
+               , Run DynNetwork
+                   [ "-t", "↓<rx> ↑<tx>", "-m", "6", "-a", "r" ] 10
+               , Run Wireless "${devices.wifiInterface}"
+                   [ "-t", "${icon colors.orange "f1eb"}  <essid>"
+                   , "-w", "10", "-a", "r"
+                   ] 60
+               , Run Alsa "default" "Master"
+                   [ "-t", "<status>  <volume>%", "-p", "3"
+                   , "--", "--alsactl=${pkgs.alsa-utils}/bin/alsactl"
+                   , "-O", "${glyph "f028"}", "-o", "${glyph "f026"}"
+                   , "-C", "${colors.blue}", "-c", "${colors.red}"
+                   ]
+               , Run Battery
+                   [ "-t", "<acstatus> <left>% <fn=1>(<timeleft>)</fn>"
+                   , "-p", "3", "-L", "10", "-H", "80"
+                   , "-l", "${colors.red}", "-n", "${colors.yellow}"
+                   , "-h", "${colors.green}"
+                   , "--"
+                   , "-O", "${glyph "f1e6"}", "-i", "${glyph "f1e6"}"
+                   , "-o", "${glyph "f242"}", "-A", "10"
+                   -- Missing AC/online makes xmobar assume battery power.
+                   , "-f", "${devices.acAdapter}/online"
+                   , "-a", "${lowBatteryAction}"
+                   ] 50
+               , Run Date
+                   "<fn=1>%a %d.%m</fn>  <fc=${clockColor}>%H:%M</fc>"
+                   "date" 100
+               , Run WeatherX "UMKK" [${skyIconPairs}]
+                   [ "-t", "<fc=${colors.cyan}><skyConditionS></fc> <tempC>°"
+                   , "-m", "3", "-L", "10", "-H", "20"
+                   , "-l", "${colors.blue}", "-n", "${colors.yellow}"
+                   , "-h", "${colors.red}"
+                   ] 600
+               , Run Kbd [("us", "US"), ("ru", "RU")]
+               , Run XMonadLog
+               ]
              , sepChar = "%"
              , alignSep = "}{"
-             -- Two spaces between widgets; details without an icon of their own
-             -- (load, frequency, top processes, traffic) stick to their widget with one
-             , template = " <fc=#6c71c4><fn=2>${glyph "f313"}</fn></fc> %XMonadLog% }{ <fn=1>%uptime%</fn>  %multicpu% %load% %cpufreq% %top%  %coretemp%  %memory% %topmem%  %swap%  %${devices.wifiInterface}wi% %dynnetwork%  %disku%  %alsa:default:Master%  %battery%  %date%  %UMKK%  <fc=#859900>${glyph "f11c"} %kbd%</fc> "
+             , template = " ${logo}  %XMonadLog% }{ ${groups} "
              }
     '';
   };
