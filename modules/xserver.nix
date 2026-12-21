@@ -6,6 +6,8 @@ let
   # Whole-number GDK scale for apps that ignore Xft.dpi: 2 at 200 dpi
   gdkScale = builtins.floor (dpi / 96.0 + 0.5);
   bars = config.display.bars;
+  cursor = config.home-manager.users.hinidu.home.pointerCursor;
+  cursorDir = "${cursor.package}/share/icons/${cursor.name}/cursors";
   gitConfig = config.home-manager.users.hinidu.xdg.configFile."git/config";
   userId = toString config.users.users.hinidu.uid;
 
@@ -190,6 +192,10 @@ in
         *color7:                S_base2
         *color15:               S_base3
       ''}"
+
+      # Panels inherit the root cursor. NixOS starts X without HM's xprofile.
+      ${lib.getExe pkgs.xsetroot} -xcf \
+        "${cursorDir}/${cursor.x11.defaultCursor}" ${toString cursor.x11.size}
     '';
 
     windowManager.xmonad = {
