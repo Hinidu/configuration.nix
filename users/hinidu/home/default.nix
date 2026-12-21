@@ -13,6 +13,7 @@
     ./neovim.nix
     ./package-managers.nix
     ./rbw.nix
+    ./rofi.nix
     ./ssh.nix
     ./terraform.nix
     ./vifm.nix

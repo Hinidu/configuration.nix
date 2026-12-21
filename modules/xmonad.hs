@@ -238,6 +238,8 @@ keysP' =
     ] ++
     [ ("M-g", switchProjectPrompt projectPrompt')
     , ("M-S-g", shiftToProjectPrompt projectPrompt')
+    , ("M-p", spawn "rofi -show drun")
+    , ("M-S-p", spawn "dmenu_run")
     , ("M-x c", spawn "google-chrome-stable")
     , ("M-x x", spawn "google-chrome-stable --incognito")
     , ("M-x v", spawn $ terminal' ++ " -e nvim")
