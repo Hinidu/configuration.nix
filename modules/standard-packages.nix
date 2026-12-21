@@ -55,6 +55,7 @@
     (callPackage ../packages/perfetto.nix { })
     pinentry-curses
     poppler-utils
+    protobuf
     (python3.withPackages (
       ps: with ps; [
         boto3
