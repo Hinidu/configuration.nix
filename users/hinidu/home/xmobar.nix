@@ -108,8 +108,8 @@ in
         progress_bar_height = 8;
         progress_bar_max_width = 334;
         progress_bar_corner_radius = 4;
-        # Transparent gaps between notifications require a compositor.
-        separator_height = 1;
+        # Picom lets the desktop show through between notifications.
+        gap_size = 7;
         font = "Sans 10";
         max_icon_size = 32;
       };

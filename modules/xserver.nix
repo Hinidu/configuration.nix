@@ -105,6 +105,19 @@ in
   # Home Manager publishes the GTK color scheme via GSettings.
   programs.dconf.enable = true;
 
+  services.picom = {
+    enable = true;
+    backend = "glx";
+    vSync = true;
+
+    # Only Rofi casts a shadow. Even weather particles are X11 windows.
+    shadow = true;
+    shadowExclude = [ "class_g != 'Rofi'" ];
+    shadowOpacity = 0.55;
+    settings.shadow-radius = config.display.pixels 8;
+    shadowOffsets = map config.display.pixels [ (-8) (-4) ];
+  };
+
   services.xserver = {
     enable = true;
 
