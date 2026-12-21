@@ -205,6 +205,7 @@ in
         [
           "@underlineWidth@"
           "@halfWindowGap@"
+          "@windowBorderWidth@"
           "@projects@"
           "@promptFont@"
           "@promptHeight@"
@@ -217,6 +218,7 @@ in
         [
           (toString bars.underlineWidth)
           (toString (config.display.pixels 2.5))
+          (toString (config.display.pixels 1))
           haskellProjects
           (toString bars.main.font)
           (toString bars.main.height)

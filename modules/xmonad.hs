@@ -50,6 +50,9 @@ myConfig = withSB xmobar'
     , handleEventHook   = agentsPanelClick
     , modMask           = modMask'
     , focusFollowsMouse = False
+    , borderWidth       = @windowBorderWidth@
+    , normalBorderColor = "@backgroundHighlight@"
+    , focusedBorderColor = "@green@"
     }
     `additionalKeys` keys'
     `additionalKeysP` keysP'
