@@ -130,7 +130,7 @@ in
     displayManager.sessionCommands = ''
       ${config.systemd.package}/bin/systemctl --user stop graphical-session.target
 
-      xrdb "${pkgs.writeText "xrdb.conf" ''
+      xrdb -merge "${pkgs.writeText "xrdb.conf" ''
         Xft.dpi: ${toString dpi}
 
         #define S_base03        #002b36

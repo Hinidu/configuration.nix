@@ -56,13 +56,22 @@ let
   '';
 in
 {
+  home.pointerCursor = {
+    enable = true;
+    name = "volantes_cursors";
+    package = pkgs.volantes-cursors;
+    size = osConfig.display.pixels 20.5;
+    gtk.enable = true;
+    x11.enable = true;
+  };
+
   gtk = {
     enable = true;
     gtk2.enable = false;
     colorScheme = variant;
     iconTheme = {
-      name = "Adwaita";
-      package = pkgs.adwaita-icon-theme;
+      name = if variant == "dark" then "Papirus-Dark" else "Papirus-Light";
+      package = pkgs.papirus-icon-theme;
     };
     gtk3 = {
       extraConfig.gtk-dialogs-use-header = true;
