@@ -97,6 +97,8 @@ in
     agents_overview_grouping = "project"
     # The panel uses the terminal title to locate the active thread.
     terminal_title = ["thread-id", "thread-title", "activity"]
+
+    ${import ./codex-vim.nix { inherit lib; }}
   '';
 
   # Move somewhere
