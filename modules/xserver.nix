@@ -88,6 +88,7 @@ in
     enabled = false
 
     [tui]
+    vim_mode_default = true
     status_line = [
       "run-state", "thread-name", "current-dir", "git-branch", "branch-changes",
       "model-with-reasoning", "context-used", "weekly-limit", "provider",
