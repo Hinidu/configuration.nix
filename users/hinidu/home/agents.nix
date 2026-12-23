@@ -66,6 +66,11 @@ let
   panelPython = pkgs.python3.withPackages (packages: [
     packages.websocket-client
   ]);
+  review = pkgs.writeShellApplication {
+    name = "agents-review";
+    runtimeInputs = [ pkgs.git ];
+    text = ''exec ${pkgs.python3}/bin/python3 ${filters}/review.py "$@"'';
+  };
   codexPanel = pkgs.writeShellApplication {
     name = "codex-panel";
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
@@ -149,7 +154,7 @@ let
   };
 in
 {
-  home.packages = [ agentsPanel focusWindow panelSession ];
+  home.packages = [ agentsPanel focusWindow panelSession review ];
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {
