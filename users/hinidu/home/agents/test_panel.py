@@ -1,0 +1,112 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import time
+import unittest
+
+
+directory = Path(__file__).parent
+panel_module = runpy.run_path(directory / "codex-panel.py")
+
+
+class PanelTest(unittest.TestCase):
+    def setUp(self):
+        self.history = {}
+        self.pending = {}
+        self.status = "inProgress"
+        self.entries = [
+            dict(type="agentMessage", id="ask", text="",
+                 questions=[dict(title="First?"), dict(title="Second?")])
+        ]
+
+    def pages(self, method, **params):
+        if method == "thread/loaded/list":
+            return []
+        if method == "thread/list":
+            active = self.status in ("inProgress", "unavailable")
+            status = "active" if active else "idle"
+            return [dict(id="test", cwd="/", name="Test", updatedAt=time.time(),
+                         historyMode="paginated", status=dict(type=status))]
+        if method == "thread/items/list":
+            cursor = params["cursor"]
+            start = 0
+            if cursor:
+                ids = [entry["id"] for entry in self.entries]
+                start = ids.index(cursor["itemId"]) + 1
+            return [dict(item=entry) for entry in self.entries[start:]]
+        raise AssertionError(method)
+
+    def call(self, method, **params):
+        if self.status == "unavailable":
+            raise panel_module["RequestError"]("Unavailable")
+        self.assertEqual(method, "thread/turns/list")
+        return {"data": [dict(id="turn", status=self.status)]}
+
+    def session(self):
+        sessions, _ = panel_module["session_list"](self, self.history)
+        return sessions[0]
+
+    def test_working_with_questions(self):
+        session = self.session()
+        self.assertEqual(session["state"], "working")
+        self.assertEqual(session["needs"], "First?\nSecond?")
+
+    def rows(self):
+        session = self.session()
+        panel = subprocess.check_output([
+            "jq", "-r", "-L", directory, "--argjson", "columns", "34",
+            "--argjson", "columnWidth", "8", "--argjson", "gotoOrigin", "0",
+            "--argjson", "iconShift", "1", "--arg", "bodyColor", "ffffff",
+            "--arg", "focusColor", "ffffff", "-f", directory / "panel.jq",
+        ], input=json.dumps({"sessions": [session]}), text=True)
+        return panel.splitlines()[2:]
+
+    def test_unavailable_details_do_not_raise_a_hand(self):
+        self.status = "unavailable"
+        with contextlib.redirect_stderr(io.StringIO()):
+            rows = "".join(self.rows())
+        self.assertIn("Детали сессии недоступны", rows)
+        self.assertNotIn("", rows)
+
+    def test_panel_shows_both_icons(self):
+        rows = self.rows()
+        self.assertIn("", rows[0])
+        self.assertIn("", rows[1])
+
+    def test_reply_then_free_text(self):
+        reply = [{"questionItemId": '["request_user_input_async","ask",0]'}]
+        self.entries.append(dict(type="userMessage", id="reply", content=[
+            dict(text=f"<send_user_message_question_reply>{json.dumps(reply)}"
+                      "</send_user_message_question_reply>")
+        ]))
+        self.assertEqual(self.session()["needs"], "Second?")
+        self.entries.append(dict(type="userMessage", id="message",
+                                 content=[dict(text="Carry on")]))
+        self.assertEqual(self.session()["needs"], "")
+
+    def finish(self, text):
+        self.entries.append(dict(type="commandExecution", id="build"))
+        self.session()
+        self.entries.append(dict(type="agentMessage", id="final", text=text))
+        self.status = "completed"
+        return self.session()
+
+    def test_final_question_replaces_cached_questions(self):
+        session = self.finish("Deploy?")
+        self.assertEqual(session["needs"], "Deploy?")
+        self.assertEqual(session["state"], "blocked")
+
+    def test_finished_without_question(self):
+        self.assertEqual(self.finish("Done.")["state"], "done")
+
+    def test_interrupted(self):
+        self.session()
+        self.status = "interrupted"
+        self.assertEqual(self.session()["needs"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

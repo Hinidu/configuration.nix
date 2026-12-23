@@ -39,16 +39,18 @@ def shellIcon: [983437] | implode;
 # Lines of one thing the session waits for: an icon, then the text wrapped
 # under it, at most $maxLines of them. Not "$icon": a parameter named so is
 # also a local "icon" filter and would hide the def above.
-def waitLines($glyph; $text; $maxLines):
+def waitLines($glyph; $hex; $text; $maxLines):
   ($text | sessions::wrap($columns - 6)) as $lines
   | $lines[0:$maxLines]
   | if ($lines | length) > $maxLines then .[-1] += "…" else . end
   | to_entries
-  | map(if .key == 0 then toColumn(3.5) + ($glyph | icon | color("#268BD2")) + toColumn(6) else indent + "  " end
+  | map(if .key == 0 then
+          toColumn(3.5) + ($glyph | icon | color($hex)) + toColumn(6)
+        else indent + "  " end
         + (.value | escape | questionColor));
 
 def waitingLines:
-  [.commands[] | waitLines(shellIcon; .; maxTaskLines)[]];
+  [.commands[] | waitLines(shellIcon; "#268BD2"; .; maxTaskLines)[]];
 
 # $number is what M-s <number> in xmonad jumps to
 def render($number):
@@ -56,11 +58,17 @@ def render($number):
   | .focused as $focused
   | (.name | sessions::wrap($columns - 4)
      | map(escape | if $focused then color("#\($focusColor)") else . end)) as $nameLines
-  | ((.needs // "") | sessions::wrap($columns - 4)) as $questionLines
+  | (if .state == "working" and (.needs // "") != "" then
+       waitLines(""; "#DC322F"; .needs; maxQuestionLines)
+     else
+       (.needs + .warning // "" | sessions::wrap($columns - 4)) as $lines
+       | ($lines[:maxQuestionLines] | map(indent + (escape | questionColor)))
+         + (if ($lines | length) > maxQuestionLines
+            then [indent + ("…" | questionColor)] else [] end)
+     end) as $questionLines
   | [ ("\($number)" | numberColor) + toColumn(1.5) + ($style.icon | icon | color($style.color)) + toColumn(4) + $nameLines[0] ]
     + ($nameLines[1:] | map(indent + .))
-    + ($questionLines[0:maxQuestionLines] | map(indent + (escape | questionColor)))
-    + (if ($questionLines | length) > maxQuestionLines then [indent + ("…" | questionColor)] else [] end)
+    + $questionLines
     + waitingLines
     + [ indent + ([
           (if $style.known then empty else .state | tostring | escape end),

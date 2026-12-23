@@ -86,6 +86,7 @@ def update_questions(questions, entry):
             )
             questions[question_id] = question["title"]
     elif entry["type"] == "userMessage":
+        answered = set()
         for part in entry["content"]:
             match = re.fullmatch(r"\s*<send_user_message_question_reply>(.*?)"
                                  r"</send_user_message_question_reply>\s*",
@@ -100,7 +101,13 @@ def update_questions(questions, entry):
                         if isinstance(reply, dict) and isinstance(
                             reply.get("questionItemId"), str
                         ):
-                            questions.pop(reply["questionItemId"], None)
+                            answered.add(reply["questionItemId"])
+        if answered:
+            for question_id in answered:
+                questions.pop(question_id, None)
+        else:
+            # Treat a regular message as moving past the open questions.
+            questions.clear()
 
 
 def final_question(entry):
@@ -195,14 +202,15 @@ def last_turn_questions(server, thread, history):
         for last_item in full[0]["items"]:
             update_questions(questions, last_item)
 
-    pending = "\n".join(questions.values())
-    if completed:
-        pending = pending or final_question(last_item)
-        history[thread_id] = {
-            "turn": turn["id"],
-            "updated": thread["updatedAt"],
-            "pending": pending,
-        }
+    if not completed:
+        return "\n".join(questions.values())
+
+    pending = final_question(last_item)
+    history[thread_id] = {
+        "turn": turn["id"],
+        "updated": thread["updatedAt"],
+        "pending": pending,
+    }
     return pending
 
 
@@ -231,6 +239,7 @@ def session_list(server, history):
         flags = thread["status"].get("activeFlags", [])
         commands = []
         question = ""
+        warning = ""
         state = {
             "active": "working",
             "idle": "done",
@@ -259,7 +268,7 @@ def session_list(server, history):
                 replay.add(thread_id)
             else:
                 question = last_turn_questions(server, thread, history)
-                if question:
+                if question and state == "done":
                     state = "blocked"
                 elif commands and state == "done":
                     state = "scheduled"
@@ -267,7 +276,7 @@ def session_list(server, history):
             history.pop(thread_id, None)
             print(error, file=sys.stderr)
             if not question:
-                question = "Детали сессии недоступны"
+                warning = "Детали сессии недоступны"
         if state == "done" and thread["updatedAt"] < cutoff:
             continue
         name = (
@@ -280,6 +289,7 @@ def session_list(server, history):
             since=thread["updatedAt"],
             state=state,
             needs=question,
+            warning=warning,
             commands=commands,
         ))
 
