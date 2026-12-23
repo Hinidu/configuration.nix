@@ -26,14 +26,27 @@ in
 
       I delegate implementation to agents, including small changes. I personally
       review all code that goes to production. I may use one-off helper scripts
-      without reviewing them. I primarily use Zed to explore code and review diffs.
+      without reviewing them. Use Neovim with Fugitive for review by default.
 
-      Never open or focus Zed without my explicit request for this review.
-      Show small diffs in chat. For larger diffs, summarize the changes and
-      use the built-in user-input request to offer "Открыть в Zed" and
-      "Показать в чате". If unavailable, ask in chat. Wait for my choice.
-      Ask for commit approval separately after showing the diff.
+      In a Codex session, run `agents-review add <repo-root>` before editing
+      each repository, including changed submodules. Register additional
+      repositories as you discover them. The command uses CODEX_THREAD_ID.
+      Run review commands separately. If the sandbox blocks access to the
+      desktop or the runtime directory, request host access for that command.
 
+      When ready for review, run `agents-review show`. It opens or updates
+      Fugitive in the background. Leave focus where it is. Summarize the
+      changes and proposed commits in chat. After corrections, run show again.
+      If the viewer is unavailable, show the diff in chat. Ask for approval
+      before committing unless we agreed on a separate feature branch.
+
+      After the last approved commit in each repository, run
+      `agents-review finish <repo-root>`. On a separate feature branch, keep
+      the review through development and show the full branch diff against
+      the target before merging. Finish after the approved merge. Never
+      discard unsaved changes to close a review.
+
+      Only use Zed on my explicit request for this review.
       When I choose Zed or ask for it directly, open Uncommitted Changes
       in a separate window for each repository, including changed submodules.
       Reuse the matching window or run `zeditor --new <repo-root>`.
