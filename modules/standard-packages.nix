@@ -1,6 +1,9 @@
 { config, lib, pkgs, ... }:
 
 {
+  # Keep JDK 21 off PATH so legacy Gradle builds can still use JDK 11.
+  environment.variables.JAVA21_HOME = pkgs.jdk21.home;
+
   environment.systemPackages = with pkgs; [
     amneziawg-go
     amneziawg-tools
