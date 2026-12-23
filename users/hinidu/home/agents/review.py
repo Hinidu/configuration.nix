@@ -6,8 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import tempfile
+import time
 
 
 def directory():
@@ -46,33 +48,80 @@ def root(path):
     return str(Path(output.removesuffix("\n")).resolve(strict=True))
 
 
+def running(address):
+    if not address.exists():
+        return False
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(1)
+        try:
+            connection.connect(str(address))
+        except (FileNotFoundError, ConnectionRefusedError):
+            return False
+        return True
+
+
+def refresh(address):
+    result = subprocess.run(
+        ["nvim", "--server", str(address), "--remote-expr",
+         "luaeval('sync_review()')"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        timeout=10,
+    )
+    if result.returncode or result.stdout.strip() != "ok":
+        raise RuntimeError(result.stdout)
+
+
 def launch(thread, roots):
-    subprocess.Popen(
+    address = state_path(thread).with_suffix(".sock")
+    address.unlink(missing_ok=True)
+    process = subprocess.Popen(
         ["kitty", "--class", "AgentReview", "--name", thread,
          "--title", f"Review {thread}", "--directory", roots[0],
          "nvim", "-c", f"luafile {Path(__file__).with_suffix('.lua')}"],
         env=dict(os.environ, CODEX_THREAD_ID=thread,
-                 REVIEW_STATE=str(state_path(thread))),
+                 REVIEW_STATE=str(state_path(thread)),
+                 REVIEW_SOCKET=str(address)),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL, start_new_session=True,
     )
+
+    for _ in range(100):
+        if running(address):
+            return
+        if process.poll() is not None:
+            raise RuntimeError("Kitty exited before Fugitive started")
+        time.sleep(0.1)
+    raise TimeoutError("Fugitive did not start within 10 seconds")
 
 
 def run(thread, action, paths):
     directory().mkdir(mode=0o700, exist_ok=True)
     with state_path(thread).with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        roots = repositories(thread)
+        previous = repositories(thread)
+        roots = previous.copy()
         if action == "add":
             roots.extend(root(path) for path in paths or ["."])
-            save(thread, list(dict.fromkeys(roots)))
+            roots = list(dict.fromkeys(roots))
         elif action == "show":
             if not roots:
                 roots = [root(".")]
-                save(thread, roots)
-            launch(thread, roots)
+        elif action == "finish":
+            removed = {root(path) for path in paths} if paths else set(roots)
+            roots = [repo for repo in roots if repo not in removed]
         else:
             raise ValueError(f"Unknown review action: {action}")
+
+        save(thread, roots)
+        address = state_path(thread).with_suffix(".sock")
+        if running(address):
+            try:
+                refresh(address)
+            except Exception:
+                save(thread, previous)
+                raise
+        elif action == "show":
+            launch(thread, roots)
 
 
 if __name__ == "__main__":
@@ -80,6 +129,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("add").add_argument("paths", nargs="*")
     commands.add_parser("show")
+    commands.add_parser("finish").add_argument("paths", nargs="*")
     args = parser.parse_args()
     if not os.getenv("CODEX_THREAD_ID"):
         parser.error("Run inside a Codex thread (CODEX_THREAD_ID is missing)")

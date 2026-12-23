@@ -30,6 +30,20 @@ class ReviewTest(unittest.TestCase):
                          [str(self.backend), str(self.frontend)])
         self.assertEqual(review.repositories("two"), [])
 
+    @patch("review.running", return_value=True)
+    @patch("review.refresh")
+    def test_finish(self, refresh, running):
+        review.run("one", "add", [self.backend, self.frontend])
+        review.run("one", "finish", [self.backend])
+        self.assertEqual(review.repositories("one"), [str(self.frontend)])
+        refresh.side_effect = RuntimeError("Unsaved changes")
+        with self.assertRaisesRegex(RuntimeError, "Unsaved"):
+            review.run("one", "finish", [])
+        self.assertEqual(review.repositories("one"), [str(self.frontend)])
+        refresh.side_effect = None
+        review.run("one", "finish", [])
+        self.assertFalse(review.state_path("one").exists())
+
     @patch("review.launch")
     def test_fallback(self, launch):
         with patch("review.root", return_value=str(self.backend)) as root:
