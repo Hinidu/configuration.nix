@@ -52,6 +52,13 @@ def waitLines($glyph; $hex; $text; $maxLines):
 def waitingLines:
   [.commands[] | waitLines(shellIcon; "#268BD2"; .; maxTaskLines)[]];
 
+def reviewLines:
+  [.reviews[]?
+   | (if .open then "▸ " else "· " end) + .name
+     + (if .others == [] then "" else " ⚠ " + (.others | join(", ")) end)
+   | sessions::wrap($columns - 4)[]
+   | indent + (escape | ageColor)];
+
 # $number is what M-s <number> in xmonad jumps to
 def render($number):
   sessions::stateStyle as $style
@@ -68,6 +75,7 @@ def render($number):
      end) as $questionLines
   | [ ("\($number)" | numberColor) + toColumn(1.5) + ($style.icon | icon | color($style.color)) + toColumn(4) + $nameLines[0] ]
     + ($nameLines[1:] | map(indent + .))
+    + reviewLines
     + $questionLines
     + waitingLines
     + [ indent + ([

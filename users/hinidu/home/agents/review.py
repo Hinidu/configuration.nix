@@ -74,8 +74,9 @@ def refresh(address):
 def launch(thread, roots):
     address = state_path(thread).with_suffix(".sock")
     address.unlink(missing_ok=True)
+    instance = "jump-" + thread if os.getenv("REVIEW_JUMP") else thread
     process = subprocess.Popen(
-        ["kitty", "--class", "AgentReview", "--name", thread,
+        ["kitty", "--class", "AgentReview", "--name", instance,
          "--title", f"Review {thread}", "--directory", roots[0],
          "nvim", "-c", f"luafile {Path(__file__).with_suffix('.lua')}"],
         env=dict(os.environ, CODEX_THREAD_ID=thread,

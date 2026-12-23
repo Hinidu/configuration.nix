@@ -4,8 +4,12 @@ import json
 from pathlib import Path
 import runpy
 import subprocess
+import tempfile
 import time
 import unittest
+from unittest.mock import Mock, patch
+
+import review
 
 
 directory = Path(__file__).parent
@@ -54,8 +58,9 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(session["state"], "working")
         self.assertEqual(session["needs"], "First?\nSecond?")
 
-    def rows(self):
-        session = self.session()
+    def rows(self, session=None):
+        if session is None:
+            session = self.session()
         panel = subprocess.check_output([
             "jq", "-r", "-L", directory, "--argjson", "columns", "34",
             "--argjson", "columnWidth", "8", "--argjson", "gotoOrigin", "0",
@@ -70,6 +75,31 @@ class PanelTest(unittest.TestCase):
             rows = "".join(self.rows())
         self.assertIn("Детали сессии недоступны", rows)
         self.assertNotIn("", rows)
+
+    def test_shared_review(self):
+        first = self.session()
+        second = dict(first, id="other")
+        with tempfile.TemporaryDirectory() as storage, patch.object(
+            review, "directory", return_value=Path(storage)
+        ):
+            review.save("test", ["/work/backend"])
+            review.save("other", ["/work/backend"])
+            panel_module["annotate_reviews"]([first, second], "test")
+        self.assertTrue(first["focused"])
+        self.assertFalse(second["focused"])
+        self.assertIn("backend ⚠ #2", "".join(self.rows(first)))
+        self.assertIn("backend ⚠ #1", "".join(self.rows(second)))
+
+    @patch("review.run")
+    def test_only_confirmed_archives_close(self, run):
+        server = Mock()
+        server.pages.return_value = [{"id": "archived"}, {"id": "unrelated"}]
+        with patch.object(review, "directory") as storage:
+            storage.return_value.glob.return_value = [
+                Path("archived.json"), Path("idle.json")
+            ]
+            panel_module["finish_archived"](server, [])
+        run.assert_called_once_with("archived", "finish", [])
 
     def test_panel_shows_both_icons(self):
         rows = self.rows()

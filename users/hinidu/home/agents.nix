@@ -74,7 +74,7 @@ let
   codexPanel = pkgs.writeShellApplication {
     name = "codex-panel";
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
-    text = ''exec ${panelPython}/bin/python3 ${./agents/codex-panel.py} "$@"'';
+    text = ''exec ${panelPython}/bin/python3 ${filters}/codex-panel.py "$@"'';
   };
   panelText = pkgs.writeShellScript "codex-panel-text" ''
     exec ${pkgs.lib.getExe codexPanel} render ${filters} ${panelArgs}

@@ -10,6 +10,8 @@ import sys
 import tempfile
 import time
 
+import review
+
 from websocket import (
     create_connection,
     WebSocketException,
@@ -334,11 +336,77 @@ def title_matches(title, thread_id, ambiguous):
     )
 
 
+def focused_thread(sessions, ambiguous):
+    window = xdotool("getwindowfocus")
+    if not window:
+        return None, False
+    kind = xdotool("getwindowclassname", window)
+    title = xdotool("getwindowname", window)
+    if kind == "AgentReview" and title.startswith("Review "):
+        return title.removeprefix("Review "), True
+    if kind == "kitty":
+        identifiers = {session["id"] for session in sessions}
+        identifiers.update(
+            path.stem for path in review.directory().glob("*.json")
+        )
+        matches = [
+            thread for thread in identifiers
+            if title_matches(title, thread, ambiguous)
+        ]
+        if len(matches) == 1:
+            return matches[0], False
+    return None, False
+
+
+def finish_archived(server, sessions):
+    # A session can fall off the panel or go idle without being archived.
+    registered = {path.stem for path in review.directory().glob("*.json")}
+    missing = registered - {session["id"] for session in sessions}
+    if not missing:
+        return
+    for thread in server.pages(
+        "thread/list", archived=True, includedThreadIds=sorted(missing)
+    ):
+        if thread["id"] in missing:
+            try:
+                review.run(thread["id"], "finish", [])
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                print(error, file=sys.stderr)
+
+
+def annotate_reviews(sessions, focused):
+    owners = {}
+    numbers = {
+        session["id"]: number for number, session in enumerate(sessions, 1)
+    }
+    registered = {
+        path.stem: review.repositories(path.stem)
+        for path in review.directory().glob("*.json")
+    }
+    for thread, roots in registered.items():
+        for root in roots:
+            owners.setdefault(root, []).append(thread)
+    for session in sessions:
+        thread = session["id"]
+        session["focused"] = thread == focused
+        session["reviews"] = []
+        for root in registered.get(thread, []):
+            others = [
+                f"#{numbers[owner]}" if owner in numbers else "…"
+                for owner in owners[root] if owner != thread
+            ]
+            session["reviews"].append({
+                "name": Path(root).name,
+                "others": others,
+                "open": review.state_path(thread).with_suffix(".sock").exists(),
+            })
+
+
 def load_snapshot():
     try:
         return json.loads(snapshot_path.read_text())
     except FileNotFoundError:
-        return {"sessions": [], "rows": []}
+        return {"sessions": [], "rows": [], "ambiguous": []}
 
 
 def render(filters, *format_args):
@@ -361,7 +429,12 @@ def render(filters, *format_args):
                 suppress_origin=True,
             )
             try:
-                sessions, loaded = session_list(AppServer(connection), history)
+                server = AppServer(connection)
+                sessions, loaded = session_list(server, history)
+                try:
+                    finish_archived(server, sessions)
+                except RequestError as error:
+                    print(error, file=sys.stderr)
             finally:
                 connection.close(timeout=0)
     except (OSError, WebSocketException, RequestError) as error:
@@ -377,16 +450,9 @@ def render(filters, *format_args):
             if prefix in prefixes:
                 snapshot["ambiguous"].append(prefix)
             prefixes.add(prefix)
-        window = xdotool("getwindowfocus")
-        title = (
-            xdotool("getwindowname", window)
-            if window and xdotool("getwindowclassname", window) == "kitty"
-            else ""
-        )
+        focused, _ = focused_thread(sessions, snapshot["ambiguous"])
+        annotate_reviews(sessions, focused)
         for session in sessions:
-            session["focused"] = title_matches(
-                title, session["id"], snapshot["ambiguous"]
-            )
             snapshot["sessions"].append({
                 "id": session["id"], "cwd": session["cwd"]
             })
@@ -415,12 +481,46 @@ def render(filters, *format_args):
     print(output)
 
 
+def focus_review(session):
+    thread = session["id"]
+    for window in xdotool("search", "--class", "^AgentReview$").splitlines():
+        if xdotool("getwindowname", window) == f"Review {thread}":
+            print("window", window)
+            return
+    cwd = Path(session["cwd"])
+    if not review.repositories(thread):
+        try:
+            review.root(cwd)
+        except subprocess.CalledProcessError:
+            subprocess.run(["notify-send", "Codex", "Пока нечего показывать"])
+            return
+    # XMonad waits for this helper. Let it manage Kitty while Neovim starts.
+    subprocess.Popen(
+        ["agents-review", "show"], cwd=cwd,
+        env=dict(os.environ, CODEX_THREAD_ID=thread, REVIEW_JUMP="1"),
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True,
+    )
+    print("workspace diff")
+
+
 def focus(snapshot, projects_file, target):
     sessions = snapshot["sessions"]
+    show_review = target.startswith("review-")
+    if show_review:
+        target = target.removeprefix("review-")
+        if target == "d":
+            target, in_review = focused_thread(sessions, snapshot["ambiguous"])
+            show_review = not in_review
     if target in tuple("123456789"):
         selected = sessions[int(target) - 1:int(target)]
     else:
         selected = [session for session in sessions if session["id"] == target]
+    if not selected and target and re.fullmatch(r"[a-zA-Z0-9-]+", target):
+        # A running review may outlive its numbered slot on the panel.
+        roots = review.repositories(target)
+        if roots:
+            selected = [{"id": target, "cwd": roots[0]}]
     if not selected:
         subprocess.run([
             "notify-send", "--expire-time=4000", "Codex",
@@ -428,6 +528,9 @@ def focus(snapshot, projects_file, target):
         ])
         return
     session = selected[0]
+    if show_review:
+        focus_review(session)
+        return
     for window in xdotool("search", "--class", "^kitty$").splitlines():
         if title_matches(
             xdotool("getwindowname", window),

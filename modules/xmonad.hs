@@ -14,7 +14,7 @@ import XMonad.Layout.LayoutModifier (LayoutModifier (..), ModifiedLayout (..))
 import XMonad.Layout.NoBorders (smartBorders)
 import XMonad.Layout.PerWorkspace (onWorkspaces)
 import XMonad.Prompt
-import XMonad.Util.EZConfig (additionalKeys, additionalKeysP)
+import XMonad.Util.EZConfig (additionalKeys, additionalKeysP, removeKeys)
 import qualified XMonad.Util.Rectangle as R
 import XMonad.Util.Run (runProcessWithInput)
 import qualified XMonad.StackSet as W
@@ -54,6 +54,8 @@ myConfig = withSB xmobar'
     , normalBorderColor = "@backgroundHighlight@"
     , focusedBorderColor = "@green@"
     }
+    -- Keep the appended review workspace off the next free project key.
+    `removeKeys` unusedProjectKeys
     `additionalKeys` keys'
     `additionalKeysP` keysP'
 
@@ -67,7 +69,13 @@ terminal' = "kitty"
 projects' =
     @projects@
 
-workspaces' = map projectName projects'
+workspaces' = map projectName projects' ++ ["diff"]
+
+unusedProjectKeys =
+    [ (modifier, digit)
+    | digit <- drop (length projects') [xK_1 .. xK_9]
+    , modifier <- [modMask', modMask' .|. shiftMask]
+    ]
 
 -- M-g makes workspaces on the fly that aren't in the list (e.g. "mac" for the
 -- VNC viewer); DynamicProjects doesn't remove them, so a left one that has no
@@ -127,15 +135,24 @@ instance LayoutModifier InnerGaps window where
 -- Project workspaces are mostly a handful of terminals, so a grid comes first
 layoutHook' = smartBorders $ avoidStruts
     $ ModifiedLayout InnerGaps
-    $ onWorkspaces ["im", "web"] (Full ||| Grid)
+    $ onWorkspaces ["im", "web", "diff"] (Full ||| Grid)
     $ Grid ||| Full ||| layoutHook def
 
 -- Start the shared server before Conky reads its socket. Both commands
 -- tolerate XMonad restarts. Show the panel even if Codex fails to start.
 startupHook' = spawn "codex app-server daemon start; agents-panel start"
 
+-- A background review must not cover the review being read on diff.
+-- Capture focus before XMonad inserts the new window into the stack.
+placeReview = do
+    requested <- fmap ("jump-" `isPrefixOf`) appName
+    previous <- liftX $ gets (W.peek . windowset)
+    let restore = maybe id W.focusWindow previous
+    doF $ if requested then W.shift "diff" else restore . W.shift "diff"
+
 manageHook' = composeAll
     [ className =? "slack"                --> doShift "im"
+    , className =? "AgentReview"          --> placeReview
     -- The agents panel (conky, a dock xmonad doesn't manage) doesn't take
     -- clicks itself: xmonad listens for them on its window, see
     -- agentsPanelClick. Also run for the panel already shown on restart.
@@ -180,6 +197,8 @@ keys' =
     , ((modMask' .|. shiftMask, xK_t), sendMessage ToggleStruts)
     -- Jump to the window that asked for attention.
     , ((modMask', xK_u), focusUrgent)
+    , ((modMask', xK_0), windows (W.greedyView "diff"))
+    , ((modMask' .|. shiftMask, xK_0), windows (W.shift "diff"))
     -- Show or hide the sessions side panel
     , ((modMask', xK_a), spawn "agents-panel toggle")
     , ((0, xK_Print), screenshot "")
@@ -235,6 +254,9 @@ agentsPanelClick _ = return (All True)
 keysP' =
     [ ("M-s " ++ show number, focusAgent (show number))
     | number <- [1 .. 9 :: Int]
+    ] ++
+    [ ("M-d " ++ target, focusAgent ("review-" ++ target))
+    | target <- "d" : map show [1 .. 9 :: Int]
     ] ++
     [ ("M-g", switchProjectPrompt projectPrompt')
     , ("M-S-g", shiftToProjectPrompt projectPrompt')
