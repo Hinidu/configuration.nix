@@ -255,8 +255,9 @@ keysP' =
     [ ("M-s " ++ show number, focusAgent (show number))
     | number <- [1 .. 9 :: Int]
     ] ++
-    [ ("M-d " ++ target, focusAgent ("review-" ++ target))
+    [ ("M-d " ++ modifier ++ target, focusAgent ("review-" ++ target))
     | target <- "d" : map show [1 .. 9 :: Int]
+    , modifier <- ["", "M-"]
     ] ++
     [ ("M-g", switchProjectPrompt projectPrompt')
     , ("M-S-g", shiftToProjectPrompt projectPrompt')
