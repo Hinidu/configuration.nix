@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import socket
 import subprocess
 import sys
 import tempfile
@@ -12,70 +11,9 @@ import time
 
 import review
 
-from websocket import (
-    create_connection,
-    WebSocketException,
-    WebSocketTimeoutException,
-)
+from websocket import WebSocketException, WebSocketTimeoutException
 
-
-class RequestError(RuntimeError):
-    pass
-
-
-class AppServer:
-    def __init__(self, connection):
-        self.connection = connection
-        self.request_id = 0
-        self.pending = {}
-        self.call("initialize", clientInfo={"name": "conky", "version": "1"},
-                  capabilities={"experimentalApi": True})
-        self.connection.send(json.dumps({"method": "initialized"}))
-
-    def receive(self):
-        message = json.loads(self.connection.recv())
-        method = message.get("method", "")
-        params = message.get("params", {})
-        if method == "serverRequest/resolved":
-            self.pending.pop(params["requestId"], None)
-        elif "id" in message and method:
-            if method == "item/tool/requestUserInput":
-                preview = "\n".join(
-                    question["question"] for question in params["questions"]
-                )
-            elif method.endswith("/requestApproval"):
-                preview = params.get("reason") or params.get("command")
-            elif method == "mcpServer/elicitation/request":
-                preview = params.get("message")
-            else:
-                preview = None
-            if preview:
-                self.pending[message["id"]] = (params["threadId"], preview)
-        return message
-
-    def call(self, method, **params):
-        self.request_id += 1
-        self.connection.send(json.dumps({
-            "id": self.request_id,
-            "method": method,
-            "params": params,
-        }))
-        while True:
-            message = self.receive()
-            if "method" not in message and message.get("id") == self.request_id:
-                if "error" in message:
-                    raise RequestError(
-                        f"{method}: {message['error']['message']}"
-                    )
-                return message["result"]
-
-    def pages(self, method, **params):
-        while True:
-            page = self.call(method, **params)
-            yield from page["data"]
-            if not page.get("nextCursor"):
-                return
-            params["cursor"] = page["nextCursor"]
+from codex_server import connect, RequestError
 
 
 def update_questions(questions, entry):
@@ -414,8 +352,6 @@ def load_snapshot():
 
 
 def render(filters, *format_args):
-    codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    control = codex_home / "app-server-control/app-server-control.sock"
     snapshot = {"sessions": [], "rows": [], "ambiguous": []}
     # A new Nix store path means cached answers may need reclassification.
     previous = load_snapshot()
@@ -423,24 +359,12 @@ def render(filters, *format_args):
         previous["history"] if previous.get("renderer") == __file__ else {}
     )
     try:
-        with socket.socket(socket.AF_UNIX) as transport:
-            transport.settimeout(3)
-            transport.connect(str(control))
-            connection = create_connection(
-                "ws://localhost/",
-                socket=transport,
-                timeout=3,
-                suppress_origin=True,
-            )
+        with connect("conky") as server:
+            sessions, loaded = session_list(server, history)
             try:
-                server = AppServer(connection)
-                sessions, loaded = session_list(server, history)
-                try:
-                    finish_archived(server, sessions)
-                except RequestError as error:
-                    print(error, file=sys.stderr)
-            finally:
-                connection.close(timeout=0)
+                finish_archived(server, sessions)
+            except RequestError as error:
+                print(error, file=sys.stderr)
     except (OSError, WebSocketException, RequestError) as error:
         print(error, file=sys.stderr)
         output = "Codex · сервер недоступен"

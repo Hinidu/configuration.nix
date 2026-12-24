@@ -300,6 +300,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("add").add_argument("paths", nargs="*")
+    commands.add_parser("ask", help="Send a review question from stdin")
     commit = commands.add_parser("commit")
     commit.add_argument("-m", dest="messages", action="append", required=True)
     commit.add_argument("paths", nargs="+")
@@ -320,7 +321,19 @@ if __name__ == "__main__":
     if not os.getenv("CODEX_THREAD_ID"):
         parser.error("Run inside a Codex thread (CODEX_THREAD_ID is missing)")
     thread = os.environ["CODEX_THREAD_ID"]
-    if args.action == "commit":
+    if args.action == "ask":
+        from codex_server import connect, RequestError, send_question
+        from websocket import WebSocketException
+
+        try:
+            if root(".") not in repositories(thread):
+                raise ValueError("Review is no longer registered")
+            message = sys.stdin.read()
+            with connect("agents-review") as server:
+                send_question(server, thread, message)
+        except (OSError, RequestError, WebSocketException, ValueError) as error:
+            sys.exit(str(error))
+    elif args.action == "commit":
         revision = record(thread, root("."), paths=args.paths,
                           messages=args.messages)
         print(revision)

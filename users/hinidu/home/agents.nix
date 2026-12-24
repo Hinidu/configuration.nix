@@ -63,18 +63,18 @@ let
     --argjson gotoOrigin ${toString panelGotoOrigin} \
     --argjson iconShift ${toString panelIconShift} \
     ${jqColorArgs}'';
-  panelPython = pkgs.python3.withPackages (packages: [
+  agentsPython = pkgs.python3.withPackages (packages: [
     packages.websocket-client
   ]);
   review = pkgs.writeShellApplication {
     name = "agents-review";
     runtimeInputs = [ pkgs.git ];
-    text = ''exec ${pkgs.python3}/bin/python3 ${filters}/review.py "$@"'';
+    text = ''exec ${agentsPython}/bin/python3 ${filters}/review.py "$@"'';
   };
   codexPanel = pkgs.writeShellApplication {
     name = "codex-panel";
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
-    text = ''exec ${panelPython}/bin/python3 ${filters}/codex-panel.py "$@"'';
+    text = ''exec ${agentsPython}/bin/python3 ${filters}/codex-panel.py "$@"'';
   };
   panelText = pkgs.writeShellScript "codex-panel-text" ''
     exec ${pkgs.lib.getExe codexPanel} render ${filters} ${panelArgs}
