@@ -10,7 +10,7 @@ in
     package = null;
     rules.development = ''
       prefix_rule(
-          pattern = ["git", ["add", "commit", "fetch", "pull", "push"]],
+          pattern = ["git", ["add", "commit", "fetch", "pull"]],
           decision = "allow",
       )
       prefix_rule(pattern = ["nix"], decision = "allow")

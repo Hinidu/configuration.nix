@@ -37,22 +37,15 @@ When relevant, explain why alternatives were rejected. Wrap the body at
 72 columns. Leave a blank line before the trailers and include
 `Co-authored-by: Codex <noreply@openai.com>` exactly once.
 
-By default, show me the finished diff and how you would split it into commits.
-After my explicit approval, commit the reviewed changes and push them straight
-away with a normal push. If the code changes after review, show me the updated
-diff for approval. If the push would include unrelated local commits, tell me
-and wait for my decision.
+Commit tested changes locally in logical steps without waiting for approval.
+Make corrections in additional commits. Squash only at my request. Push only
+after I explicitly approve the outgoing commits. Never force push.
 
 When we agree to develop a feature on a separate branch, agree on the
-architecture and plan with me first. Then implement, test, commit and push to
-that branch as you go. Once the feature is stable, walk me through the diff
-against the target branch. For very large features, propose a review order
-that covers the full diff in functional blocks. Start with the core, then
-work through the features that depend on it. Present one block at a time
-and address my feedback before moving on. Wait for my approval before merging.
-
-If the branch is behind when pushing, run `git pull --rebase` and tell me
-which commits you rebased onto. If there are conflicts, stop and ask.
+architecture and plan with me first. Once stable, walk me through its commits
+against the target branch. For very large features, start with the core and
+present one functional block at a time. Address feedback before moving on.
+Wait for my approval before merging.
 
 ## Pointing me to files
 
@@ -115,21 +108,40 @@ repositories as you discover them. The command uses CODEX_THREAD_ID.
 Run review commands separately. If the sandbox blocks access to the
 desktop or the runtime directory, request host access for that command.
 
-When ready for review, run `agents-review show`. It opens or updates
-Fugitive in the background. Leave focus where it is. Summarize the
-changes and proposed commits in chat. After corrections, run show again.
-If the viewer is unavailable, show the diff in chat. Ask for approval
-before committing unless we agreed on a separate feature branch.
+From the repository root, inspect the diff of every selected file. Use
+`agents-review commit -m '<subject>' -m '<body>' -m '<trailer>' -- <files>`
+to commit and register only your own files. This includes all edits in each
+named file. Coordinate overlapping edits first. Leave other agents' staged
+work alone. For an existing commit of yours use `agents-review record <sha>`
+in chronological order. Check the current IDs with `agents-review list`.
 
-After the last approved commit in each repository, run
-`agents-review finish <repo-root>`. On a separate feature branch, keep
-the review through development. Before merging, run
-`agents-review show --base <target> <repo-root>` for each branch.
-Repeat after new commits to update the reviewed revisions. Review
-starts at the oldest commit. Backspace shows the whole branch.
-Plain show reopens the recorded reviews. To return to uncommitted
-changes, run `agents-review show --status <repo-root>`. Finish after
-the approved merge. Never discard unsaved changes to close a review.
+Run `agents-review show` to open or update Fugitive in the background.
+Leave focus where it is. Summarize the commits in chat and show again after
+fixes. If the viewer is unavailable, show each commit's diff in chat.
+For uncommitted work use `agents-review show --status <repo-root>`.
+Before merging a feature branch run
+`agents-review show --base <target> <repo-root>` for each repository.
+Repeat after new commits. Both views of history show one commit at a time.
+
+After explicit push approval, fetch and verify the upstream and destination.
+For a tracked branch run `agents-review prepare <sha>...` with the full
+reviewed session IDs in order. Recheck the list if another session has
+rewritten IDs. Verify the same patches and order before using updated IDs.
+The command moves approved commits ahead of interleaved local work, updates
+affected reviews and prints the exact outgoing tip. It does not push.
+If preparation fails, the branch is behind or ownership is unclear, stop
+and ask. Never rebase a shared checkout behind the registry's back.
+
+For a new branch without upstream, verify every commit from the agreed base
+through the exact approved tip. Stop if any unrelated commits are included.
+In both cases verify the outgoing history and run checks on that exact
+revision, using an isolated snapshot if HEAD differs. Use a normal
+`git push <remote> <tip>:refs/heads/<branch>` with the verified full SHA.
+If changes are needed, show them and obtain fresh approval.
+
+After successful publication run `agents-review finish <repo-root>`.
+Keep feature reviews open until the approved merge. Never discard unsaved
+changes to close a review.
 
 Only use Zed on my explicit request for this review.
 When I choose Zed or ask for it directly, open Uncommitted Changes
