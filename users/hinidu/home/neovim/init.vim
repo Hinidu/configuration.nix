@@ -4,6 +4,29 @@
 " NOTE: This should be set before any mapping with <leader>.
 " In other case those mappings will use default <leader>.
 let mapleader = ' '
+let maplocalleader = '\'
+
+" Match physical US keys for commands without translating text input.
+" Keep punctuation shared by both layouts unchanged on the US layout.
+lua << EOF
+local english = [[`qwertyuiop[]asdfghjkl;'zxcvbnm,.]]
+             .. [[~QWERTYUIOP{}ASDFGHJKL:"ZXCVBNM<>]]
+local russian = [[ёйцукенгшщзхъфывапролджэячсмитьбю]]
+             .. [[ЁЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ]]
+vim.o.langmap = russian .. ";" .. vim.fn.escape(english, [[;,"|\]])
+require('langmapper').setup({
+  default_layout = english,
+  layouts = { ru = { layout = russian } },
+})
+-- Include Vimscript mappings and buffer-local commands from Fugitive.
+require('langmapper').automapping({ global = false, buffer = true })
+vim.api.nvim_create_autocmd('VimEnter', {
+  once = true,
+  callback = function()
+    require('langmapper').automapping({ global = true, buffer = false })
+  end,
+})
+EOF
 
 
 " Plugins {{{

@@ -5,6 +5,7 @@
   programs.neovim = {
     enable = true;
     plugins = with pkgs.vimPlugins; [
+      langmapper-nvim
       NeoSolarized
       vifm-vim
       vim-airline
