@@ -105,8 +105,18 @@ def plan(repo, snapshot, approved, registered):
     history = commits.splitlines()
     if git(repo, "rev-list", "--merges", upstream + ".." + head):
         raise ValueError("Cannot reorder merges")
+    # Feature reviews stay open across pushes. Only a published prefix
+    # may be skipped, and it must belong to the current upstream.
+    unpublished = set(history)
+    for index, revision in enumerate(approved):
+        if revision in unpublished:
+            approved = approved[index:]
+            break
+        git(repo, "merge-base", "--is-ancestor", revision, upstream)
+    else:
+        raise ValueError("No unpublished session commits")
     selected = set(approved)
-    if not approved or [sha for sha in history if sha in selected] != approved:
+    if [sha for sha in history if sha in selected] != approved:
         raise ValueError("Reviewed commits differ from unpublished history")
     if history[:len(approved)] == approved:
         return head, {}

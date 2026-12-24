@@ -161,3 +161,15 @@ class PublishTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unregistered"):
             review.prepare("one", self.repo, approved)
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), approved[-1])
+
+    def test_feature_review_survives_an_earlier_push(self):
+        first = self.commit("one", "A1")
+        git(self.repo, "push", "origin", first + ":refs/heads/main")
+        self.commit("two", "B1")
+        last = self.commit("one", "A2")
+        with patch("review.launch"):
+            review.run("one", "show", [])
+        tip = review.prepare("one", self.repo, [first, last])
+        self.assertEqual(git(self.repo, "rev-parse", tip + "^"), first)
+        self.assertEqual(git(self.repo, "show", "-s", "--format=%s", tip),
+                         "A2")
