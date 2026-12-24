@@ -138,18 +138,29 @@ local function open(root, branch, resume)
     end
   end
 
+  local function hint(message)
+    api.nvim_echo({ { message, "WarningMsg" } }, false, {})
+  end
+
   local function move_file(step)
+    if #files == 0 then return hint("В коммите нет файлов") end
     local row = chosen
     if api.nvim_get_current_win() == window then
       row = vim.fn.line(".")
       if row > #files then row = step > 0 and 0 or #files + 1 end
+    end
+    if not files[row + step] then
+      return hint(step > 0 and "Это последний файл" or "Это первый файл")
     end
     open_file(row + step)
   end
 
   local function move_commit(step)
     local next_commit = commits[selected.index + step]
-    if next_commit then select_commit(next_commit, 1) end
+    if not next_commit then
+      return hint(step > 0 and "Это последний коммит" or "Это первый коммит")
+    end
+    select_commit(next_commit, 1)
   end
 
   local function navigation(buffer)
