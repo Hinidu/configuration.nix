@@ -9,10 +9,11 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 
-from review_git import create_commit, git
+from review_git import checkout, create_commit, git, plan
 
 
 def directory():
@@ -31,6 +32,7 @@ def locked():
     directory().mkdir(mode=0o700, parents=True, exist_ok=True)
     with (directory() / "registry.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        recover()
         yield
 
 
@@ -59,6 +61,10 @@ def save(thread, roots, branches=None, commits=None):
         return
     state = {"roots": roots, "branches": branches or {},
              "commits": commits or {}}
+    write_json(path, state)
+
+
+def write_json(path, state):
     with tempfile.NamedTemporaryFile(
         mode="w", dir=directory(), delete=False
     ) as pending:
@@ -66,10 +72,86 @@ def save(thread, roots, branches=None, commits=None):
     os.replace(pending.name, path)
 
 
-def comparison(repo, target):
+def recover():
+    # A process may have exited between updating the ref and the last
+    # registry. Complete the transaction before accepting another write.
+    journal = directory() / "pending"
+    if not journal.exists():
+        return
+    pending = json.loads(journal.read_text())
+    head = git(pending["repo"], "rev-parse", pending["branch"])
+    if head == pending["after"]:
+        for thread, state in pending["states"].items():
+            save(thread, **state)
+    elif head != pending["before"]:
+        raise RuntimeError(f"Branch moved during recovery, inspect {journal}")
+    journal.unlink()
+
+
+def remap(state, repo, replacements, head, new_head):
+    queue = state["commits"].get(repo, [])
+    view = state["branches"].get(repo, {})
+    changed = False
+    for commits in (queue, view.get("commits", [])):
+        for index, revision in enumerate(commits):
+            if revision in replacements:
+                commits[index] = replacements[revision]
+                changed = True
+    if view.get("tip") == head and "target" in view:
+        # A branch tab follows ancestry, including other sessions.
+        view.update(comparison(repo, view["target"], tip=new_head))
+        changed = True
+    elif "target" in view:
+        for key in ("base", "tip"):
+            if view[key] in replacements:
+                view[key] = replacements[view[key]]
+                changed = True
+    return changed
+
+
+def prepare(thread, repo, approved):
+    with locked():
+        state = load(thread)
+        shown = state["branches"].get(repo, {}).get("commits")
+        if approved != shown or approved != state["commits"].get(repo):
+            raise ValueError("Supply the exact session commits shown")
+
+        states = {path.stem: load(path.stem)
+                  for path in directory().glob("*.json")}
+        registered = {revision for session in states.values()
+                      for revision in session["commits"].get(repo, [])}
+        snapshot = checkout(repo)
+        new_head, replacements = plan(repo, snapshot, approved, registered)
+        if not replacements:
+            return approved[-1]
+
+        branch, _, head = snapshot
+        updated = {owner: session for owner, session in states.items()
+                   if remap(session, repo, replacements, head, new_head)}
+        if checkout(repo) != snapshot:
+            raise ValueError("Checkout changed during preparation")
+        write_json(directory() / "pending", {
+            "repo": repo, "branch": branch, "before": head,
+            "after": new_head, "states": updated,
+        })
+        git(repo, "update-ref", "-m", "agents-review prepare", branch,
+            new_head, head)
+        recover()
+        for owner in updated:
+            address = socket_path(owner)
+            try:
+                if running(address):
+                    refresh(address)
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                print(f"{owner}: retry agents-review show after saving edits. "
+                      f"{error}", file=sys.stderr)
+        return replacements[approved[-1]]
+
+
+def comparison(repo, target, tip=None):
     revision = git(repo, "rev-parse", "--verify", "--end-of-options",
                    target + "^{commit}")
-    tip = git(repo, "rev-parse", "--verify", "HEAD")
+    tip = tip or git(repo, "rev-parse", "--verify", "HEAD")
     base = git(repo, "merge-base", revision, tip)
     commits = git(repo, "rev-list", "--reverse", f"{base}..{tip}").splitlines()
     if not commits:
@@ -92,6 +174,8 @@ def record(thread, repo, revision=None, *, paths=None, messages=None):
                 if path.stem != thread and revision in owners.get(repo, []):
                     raise ValueError(f"{revision} belongs to another session")
         if revision not in queue:
+            if queue and paths is None:
+                git(repo, "merge-base", "--is-ancestor", queue[-1], revision)
             queue.append(revision)
         if repo not in state["roots"]:
             state["roots"].append(repo)
@@ -135,6 +219,8 @@ def refresh(address):
         text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         timeout=10,
     )
+    if "attempt to call global 'sync_commit_review'" in result.stdout:
+        raise RuntimeError("Save and close the old review, then run show again")
     if result.returncode or result.stdout.strip() != "ok":
         raise RuntimeError(result.stdout)
 
@@ -217,8 +303,13 @@ if __name__ == "__main__":
     commit = commands.add_parser("commit")
     commit.add_argument("-m", dest="messages", action="append", required=True)
     commit.add_argument("paths", nargs="+")
+    commands.add_parser("list", help="List this session's commit IDs")
     register = commands.add_parser("record")
     register.add_argument("revision")
+    prepare_command = commands.add_parser(
+        "prepare", help="Reorder local commits and print the exact push tip"
+    )
+    prepare_command.add_argument("approved", nargs="+")
     show = commands.add_parser("show")
     mode = show.add_mutually_exclusive_group()
     mode.add_argument("--base", help="Review commits up to HEAD")
@@ -233,6 +324,12 @@ if __name__ == "__main__":
         revision = record(thread, root("."), paths=args.paths,
                           messages=args.messages)
         print(revision)
+    elif args.action == "list":
+        with locked():
+            for revision in load(thread)["commits"].get(root("."), []):
+                print(revision)
+    elif args.action == "prepare":
+        print(prepare(thread, root("."), args.approved))
     elif args.action == "record":
         print(record(thread, root("."), args.revision))
     elif args.action == "show":
