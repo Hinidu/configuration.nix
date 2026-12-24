@@ -42,9 +42,13 @@ in
 
       After the last approved commit in each repository, run
       `agents-review finish <repo-root>`. On a separate feature branch, keep
-      the review through development and show the full branch diff against
-      the target before merging. Finish after the approved merge. Never
-      discard unsaved changes to close a review.
+      the review through development. Before merging, run
+      `agents-review show --base <target> <repo-root>` for each branch.
+      Repeat after new commits to update the reviewed revisions. Review
+      starts at the oldest commit. Backspace shows the whole branch.
+      Plain show reopens the recorded reviews. To return to uncommitted
+      changes, run `agents-review show --status <repo-root>`. Finish after
+      the approved merge. Never discard unsaved changes to close a review.
 
       Only use Zed on my explicit request for this review.
       When I choose Zed or ask for it directly, open Uncommitted Changes

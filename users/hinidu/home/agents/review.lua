@@ -2,22 +2,32 @@
 -- selected tab when the agent adds another repository or refreshes a review.
 local api = vim.api
 
-local function add_tab(root, first)
+local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")
+local open_branch = dofile(vim.fn.fnamemodify(script, ":h") .. "/branch.lua")
+
+local function add_tab(root, branch, first)
   if not first then
     vim.cmd("tablast")
     vim.cmd("tabnew")
   end
   vim.cmd.tcd(vim.fn.fnameescape(root))
-  vim.cmd.Git()
-  vim.cmd.only()
+  if branch then
+    open_branch(root, branch)
+    vim.t.review_branch = branch
+  else
+    vim.cmd.Git()
+    vim.cmd.only()
+  end
   vim.t.review_root = root
 end
 
 local function sync()
   local state = vim.env.REVIEW_STATE
-  local roots = {}
+  local roots, branches = {}, {}
   if vim.fn.filereadable(state) == 1 then
-    roots = vim.json.decode(vim.fn.readfile(state)[1])
+    local registry = vim.json.decode(vim.fn.readfile(state)[1])
+    roots = registry.roots or registry
+    branches = registry.branches or {}
   end
 
   local selected = api.nvim_get_current_tabpage()
@@ -25,8 +35,10 @@ local function sync()
   for _, tab in ipairs(api.nvim_list_tabpages()) do
     local root = vim.t[tab].review_root
     if root then
-      opened[root] = true
-      if not vim.tbl_contains(roots, root) then
+      if vim.tbl_contains(roots, root)
+          and vim.deep_equal(vim.t[tab].review_branch, branches[root]) then
+        opened[root] = tab
+      else
         table.insert(finished, tab)
       end
     end
@@ -37,13 +49,14 @@ local function sync()
     return "Unsaved changes, save them before finishing the review"
   end
 
+  local selected_root = vim.t.review_root
   for _, root in ipairs(roots) do
     if not opened[root] then
-      add_tab(root, not next(opened))
-      opened[root] = true
+      add_tab(root, branches[root], not next(opened) and #finished == 0)
+      opened[root] = api.nvim_get_current_tabpage()
     end
   end
-  api.nvim_set_current_tabpage(selected)
+  api.nvim_set_current_tabpage(opened[selected_root] or selected)
   for _, tab in ipairs(finished) do
     if #api.nvim_list_tabpages() == 1 then
       -- Let the RPC reply reach the client before exiting.
@@ -58,5 +71,6 @@ local function sync()
 end
 
 _G.sync_review = sync
+_G.sync_branch_review = sync
 sync()
 vim.fn.serverstart(vim.env.REVIEW_SOCKET)
