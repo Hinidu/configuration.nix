@@ -5,7 +5,16 @@
   programs.neovim = {
     enable = true;
     plugins = with pkgs.vimPlugins; [
-      langmapper-nvim
+      # Insert translated keys before any pending input. Appending a
+      # prefix like Ctrl-W can otherwise put it after its direction.
+      (langmapper-nvim.overrideAttrs (previous: {
+        postPatch = (previous.postPatch or "") + ''
+          substituteInPlace lua/langmapper/{auto,utils}.lua \
+            --replace-fail ", 'm', true)" ", 'mi', true)"
+          substituteInPlace lua/langmapper/utils.lua \
+            --replace-fail ", 'n', true)" ", 'ni', true)"
+        '';
+      }))
       NeoSolarized
       vifm-vim
       vim-airline

@@ -28,10 +28,6 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 EOF
 
-" Keep the window prefix ahead of the next key. Langmapper's feedkeys
-" callback can queue Ctrl-W after the direction already typed.
-nmap <C-ц> <C-w>
-
 " Plugins {{{
 
 " Solarized {{{
