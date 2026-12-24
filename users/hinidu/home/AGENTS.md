@@ -56,16 +56,9 @@ which commits you rebased onto. If there are conflicts, stop and ask.
 
 ## Pointing me to files
 
-When you mention an image, a sound or a PDF I'm meant to look at or listen
-to (screenshots, rendered images, recordings, generated PDFs), write it as an
-absolute `file://` URL, e.g.
-`file:///tmp/dialog.png`: kitty opens those with
-Ctrl+Shift+E. Never write such paths through variables like `$TMPDIR`
-or `~`, which I can't open from the message.
-
-This is only for images, sounds and PDFs. Mention all other files (code,
-configs, reports, logs) the usual way, as short repo-relative paths or
-`file_path:line_number`, not as `file://` URLs.
+For images, audio and PDFs you want me to open, show the full absolute
+`file://` URL as visible text so kitty's Ctrl+Shift+E can find it.
+For other files, use short repo-relative paths with optional line numbers.
 
 ## Line length
 
