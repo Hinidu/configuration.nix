@@ -7,6 +7,11 @@ in
 {
   programs.kitty = {
     enable = true;
+    # XMonad leaves review windows unmapped on the hidden diff workspace.
+    # Continuous X11 traffic must not keep Kitty from starting Neovim.
+    package = pkgs.kitty.overrideAttrs (previous: {
+      patches = previous.patches ++ [ ./kitty-x11-visibility.patch ];
+    });
     font = {
       name = "FiraCode Nerd Font";
       size = 10;
