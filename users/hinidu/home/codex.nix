@@ -20,46 +20,7 @@ in
       prefix_rule(pattern = [${builtins.toJSON gta}], decision = "prompt")
     '';
 
-    context = builtins.readFile ./AGENTS.md + ''
-
-      ## Review
-
-      I delegate implementation to agents, including small changes. I personally
-      review all code that goes to production. I may use one-off helper scripts
-      without reviewing them. Use Neovim with Fugitive for review by default.
-
-      In a Codex session, run `agents-review add <repo-root>` before editing
-      each repository, including changed submodules. Register additional
-      repositories as you discover them. The command uses CODEX_THREAD_ID.
-      Run review commands separately. If the sandbox blocks access to the
-      desktop or the runtime directory, request host access for that command.
-
-      When ready for review, run `agents-review show`. It opens or updates
-      Fugitive in the background. Leave focus where it is. Summarize the
-      changes and proposed commits in chat. After corrections, run show again.
-      If the viewer is unavailable, show the diff in chat. Ask for approval
-      before committing unless we agreed on a separate feature branch.
-
-      After the last approved commit in each repository, run
-      `agents-review finish <repo-root>`. On a separate feature branch, keep
-      the review through development. Before merging, run
-      `agents-review show --base <target> <repo-root>` for each branch.
-      Repeat after new commits to update the reviewed revisions. Review
-      starts at the oldest commit. Backspace shows the whole branch.
-      Plain show reopens the recorded reviews. To return to uncommitted
-      changes, run `agents-review show --status <repo-root>`. Finish after
-      the approved merge. Never discard unsaved changes to close a review.
-
-      Only use Zed on my explicit request for this review.
-      When I choose Zed or ask for it directly, open Uncommitted Changes
-      in a separate window for each repository, including changed submodules.
-      Reuse the matching window or run `zeditor --new <repo-root>`.
-      On X11, use `xdotool` to activate the target Zed window and verify
-      focus before sending keys. Open the command palette with Ctrl+Shift+P,
-      type `git diff` and press Enter. Verify that ProjectDiff is active
-      in that workspace. Avoid temporary copies and `zeditor --diff` here.
-      If automation fails, tell me how to run `git: diff` manually.
-    '' + lib.optionalString (gta != null) ''
+    context = builtins.readFile ./AGENTS.md + lib.optionalString (gta != null) ''
 
       ## Git trunk
 
