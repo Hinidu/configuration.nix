@@ -45,6 +45,12 @@ local function sync()
             and #previous.commits == #current.commits then
           positions[root] = vim.t[tab].review_position
         end
+        -- Scratch buffers are not reported as modified by getbufinfo().
+        for _, window in ipairs(api.nvim_tabpage_list_wins(tab)) do
+          if vim.b[api.nvim_win_get_buf(window)].review_question then
+            return "Send or cancel the review question before refreshing"
+          end
+        end
         table.insert(finished, tab)
       end
     end

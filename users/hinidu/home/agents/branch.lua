@@ -1,5 +1,7 @@
 -- Review the supplied commits in order, comparing each to its own parent.
 local api = vim.api
+local script = debug.getinfo(1, "S").source:sub(2)
+local ask = dofile(vim.fn.fnamemodify(script, ":h") .. "/question.lua")
 local namespace = api.nvim_create_namespace("BranchMessages")
 
 local function git(root, args)
@@ -78,7 +80,7 @@ local function open(root, branch, resume)
     end
     local toggle = expanded and "   m collapse" or "   m expand"
     table.insert(lines, title .. toggle
-      .. "   Ctrl-p/n files   [ ] commits")
+      .. "   Ctrl-p/n files   [ ] commits   Space q ask")
     highlights[#lines] = "Title"
     local subject = selected.message[1] or ""
     table.insert(lines, selected.hash:sub(1, 7) .. " " .. subject)
@@ -179,10 +181,14 @@ local function open(root, branch, resume)
     end)
   end
 
-  local function remember(pane)
+  local function remember(pane, revision)
     local buffer = api.nvim_win_get_buf(pane)
     panes[pane] = buffer
     navigation(buffer)
+    local commit, path = selected.hash, files[chosen].path
+    vim.keymap.set("x", "<leader>q", function()
+      ask(root, commit, revision, path)
+    end, { buffer = buffer, desc = "Ask Codex about selection" })
     vim.keymap.set("n", "q", function()
       clear()
       render()
@@ -198,11 +204,11 @@ local function open(root, branch, resume)
     local revision = file.status == "D" and older or newer
     vim.cmd("Gedit " .. vim.fn.fnameescape(revision .. ":" .. file.path))
     local right = api.nvim_get_current_win()
-    remember(right)
+    remember(right, revision)
     if file.status == "M" or file.status == "T" then
       vim.cmd("leftabove vertical Gdiffsplit! " .. older)
       vim.cmd("wincmd h")
-      remember(api.nvim_get_current_win())
+      remember(api.nvim_get_current_win(), older)
       api.nvim_set_current_win(right)
     end
     render(row)

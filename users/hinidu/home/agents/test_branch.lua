@@ -4,6 +4,8 @@ local function press(key)
 end
 
 local function test()
+  vim.g.mapleader = " "
+  local test_question = dofile("test_question.lua")
   dofile("review.lua")
   local function check_file(name, contents)
     assert(vim.fn.tabpagenr("$") == 1)
@@ -20,6 +22,7 @@ local function test()
   end
   check_limit("[", "Already at the first commit")
   check_limit("<C-p>", "Already at the first file")
+  test_question(press)
   local function has_body()
     local lines = vim.fn.getbufline(vim.fn.bufnr("^review://"), 1, "$")
     return table.concat(lines, "\n"):find("Explain the first change", 1, true)
