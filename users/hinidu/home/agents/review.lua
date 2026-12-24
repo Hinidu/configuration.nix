@@ -5,14 +5,14 @@ local api = vim.api
 local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")
 local open_branch = dofile(vim.fn.fnamemodify(script, ":h") .. "/branch.lua")
 
-local function add_tab(root, branch, first)
+local function add_tab(root, branch, first, resume)
   if not first then
     vim.cmd("tablast")
     vim.cmd("tabnew")
   end
   vim.cmd.tcd(vim.fn.fnameescape(root))
   if branch then
-    open_branch(root, branch)
+    open_branch(root, branch, resume)
     vim.t.review_branch = branch
   else
     vim.cmd.Git()
@@ -26,12 +26,11 @@ local function sync()
   local roots, branches = {}, {}
   if vim.fn.filereadable(state) == 1 then
     local registry = vim.json.decode(vim.fn.readfile(state)[1])
-    roots = registry.roots or registry
-    branches = registry.branches or {}
+    roots, branches = registry.roots, registry.branches
   end
 
   local selected = api.nvim_get_current_tabpage()
-  local opened, finished = {}, {}
+  local opened, finished, positions = {}, {}, {}
   for _, tab in ipairs(api.nvim_list_tabpages()) do
     local root = vim.t[tab].review_root
     if root then
@@ -39,6 +38,13 @@ local function sync()
           and vim.deep_equal(vim.t[tab].review_branch, branches[root]) then
         opened[root] = tab
       else
+        local previous = vim.t[tab].review_branch
+        local current = branches[root]
+        -- Rebasing replaces hashes but keeps the order within a session.
+        if previous and current and not previous.target and not current.target
+            and #previous.commits == #current.commits then
+          positions[root] = vim.t[tab].review_position
+        end
         table.insert(finished, tab)
       end
     end
@@ -52,7 +58,8 @@ local function sync()
   local selected_root = vim.t.review_root
   for _, root in ipairs(roots) do
     if not opened[root] then
-      add_tab(root, branches[root], not next(opened) and #finished == 0)
+      local first = not next(opened) and #finished == 0
+      add_tab(root, branches[root], first, positions[root])
       opened[root] = api.nvim_get_current_tabpage()
     end
   end
@@ -71,6 +78,6 @@ local function sync()
 end
 
 _G.sync_review = sync
-_G.sync_branch_review = sync
+_G.sync_commit_review = sync
 sync()
 vim.fn.serverstart(vim.env.REVIEW_SOCKET)

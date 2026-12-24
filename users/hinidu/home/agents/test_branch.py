@@ -19,7 +19,8 @@ class BranchTest(unittest.TestCase):
         self.repo.mkdir()
         environment = patch.dict(
             os.environ, XDG_RUNTIME_DIR=storage.name,
-            XDG_STATE_HOME=storage.name, XDG_CACHE_HOME=storage.name,
+            XDG_STATE_HOME=str(self.runtime / "state"),
+            XDG_CACHE_HOME=storage.name,
             NVIM_LOG_FILE=str(self.runtime / "nvim.log"),
         )
         environment.start()
@@ -68,6 +69,20 @@ class BranchTest(unittest.TestCase):
         self.assertEqual(
             review.repositories("one"), [str(self.repo), str(other)]
         )
+
+    @patch("review.launch")
+    def test_session_commits(self, launch):
+        first = self.git("rev-parse", "HEAD~2")
+        last = self.git("rev-parse", "HEAD")
+        review.record("one", str(self.repo), first)
+        review.run("one", "show", [])
+        review.record("one", str(self.repo), last)
+        review.run("one", "show", [])
+        view = review.load("one")["branches"][str(self.repo)]
+        self.assertEqual(view["commits"], [first, last])
+        self.assertEqual(view["start"], 2)
+        with self.assertRaisesRegex(ValueError, "another session"):
+            review.record("two", str(self.repo), first)
 
     @patch("review.launch")
     def test_navigation(self, launch):

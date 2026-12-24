@@ -79,16 +79,19 @@ class PanelTest(unittest.TestCase):
     def test_shared_review(self):
         first = self.session()
         second = dict(first, id="other")
-        with tempfile.TemporaryDirectory() as storage, patch.object(
-            review, "directory", return_value=Path(storage)
+        with (
+            tempfile.TemporaryDirectory() as storage,
+            patch.object(review, "directory", return_value=Path(storage)),
+            patch("review.socket_path", side_effect=Path(storage).joinpath),
         ):
-            review.save("test", ["/work/backend"])
-            review.save("other", ["/work/backend"])
-            review.state_path("test").with_suffix(".sock").touch()
+            root = "/work/backend"
+            review.save("test", [root], commits={root: ["first", "last"]})
+            review.save("other", [root])
+            review.socket_path("test").touch()
             panel_module["annotate_reviews"]([first, second], "test")
         self.assertTrue(first["focused"])
         self.assertFalse(second["focused"])
-        self.assertIn("▶ backend \uf071 #2", "".join(self.rows(first)))
+        self.assertIn("▶ backend · 2 \uf071 #2", "".join(self.rows(first)))
         self.assertIn("· backend \uf071 #1", "".join(self.rows(second)))
 
     @patch("review.run")

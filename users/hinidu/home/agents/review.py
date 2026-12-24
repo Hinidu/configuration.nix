@@ -1,6 +1,7 @@
 """Per-thread Git worktrees registered for review in Fugitive."""
 
 import argparse
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -11,9 +12,26 @@ import subprocess
 import tempfile
 import time
 
+from review_git import create_commit, git
+
 
 def directory():
-    return Path(os.environ["XDG_RUNTIME_DIR"]) / "agents-review"
+    home = os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state"
+    return Path(home) / "agents-review"
+
+
+def socket_path(thread):
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "agents-review"
+    return runtime / state_path(thread).with_suffix(".sock").name
+
+
+@contextmanager
+def locked():
+    # A reorder can change several sessions in a single repository.
+    directory().mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory() / "registry.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def state_path(thread):
@@ -26,10 +44,7 @@ def load(thread):
     try:
         state = json.loads(state_path(thread).read_text())
     except FileNotFoundError:
-        state = []
-    # Existing status-only sessions store just the ordered list of roots.
-    if isinstance(state, list):
-        return {"roots": state, "branches": {}}
+        return {"roots": [], "branches": {}, "commits": {}}
     return state
 
 
@@ -37,12 +52,13 @@ def repositories(thread):
     return load(thread)["roots"]
 
 
-def save(thread, roots, branches=None):
+def save(thread, roots, branches=None, commits=None):
     path = state_path(thread)
     if not roots:
         path.unlink(missing_ok=True)
         return
-    state = {"roots": roots, "branches": branches} if branches else roots
+    state = {"roots": roots, "branches": branches or {},
+             "commits": commits or {}}
     with tempfile.NamedTemporaryFile(
         mode="w", dir=directory(), delete=False
     ) as pending:
@@ -51,22 +67,44 @@ def save(thread, roots, branches=None):
 
 
 def comparison(repo, target):
-    def git(*arguments):
-        result = subprocess.run(
-            ["git", "-C", repo, *arguments], text=True, capture_output=True
-        )
-        if result.returncode:
-            raise ValueError(
-                f"Cannot compare {repo} against {target}: "
-                f"{result.stderr.strip() or 'no common ancestor'}"
-            )
-        return result.stdout.strip()
-
-    revision = git("rev-parse", "--verify", "--end-of-options",
+    revision = git(repo, "rev-parse", "--verify", "--end-of-options",
                    target + "^{commit}")
-    tip = git("rev-parse", "--verify", "HEAD")
-    base = git("merge-base", revision, tip)
-    return {"target": target, "tip": tip, "base": base}
+    tip = git(repo, "rev-parse", "--verify", "HEAD")
+    base = git(repo, "merge-base", revision, tip)
+    commits = git(repo, "rev-list", "--reverse", f"{base}..{tip}").splitlines()
+    if not commits:
+        raise ValueError(f"No commits since {target} in {repo}")
+    return {"target": target, "tip": tip, "base": base, "commits": commits}
+
+
+def record(thread, repo, revision=None, *, paths=None, messages=None):
+    with locked():
+        state = load(thread)
+        queue = state["commits"].setdefault(repo, [])
+        if revision is None:
+            revision = create_commit(repo, paths, messages)
+        else:
+            revision = git(repo, "rev-parse", "--verify", "--end-of-options",
+                           revision + "^{commit}")
+            git(repo, "merge-base", "--is-ancestor", revision, "HEAD")
+            for path in directory().glob("*.json"):
+                owners = load(path.stem)["commits"]
+                if path.stem != thread and revision in owners.get(repo, []):
+                    raise ValueError(f"{revision} belongs to another session")
+        if revision not in queue:
+            queue.append(revision)
+        if repo not in state["roots"]:
+            state["roots"].append(repo)
+        save(thread, **state)
+        return revision
+
+
+def session_view(queue, previous):
+    old = [] if "target" in previous else previous.get("commits", [])
+    if old == queue:
+        return previous
+    start = len(old) + 1 if queue[:len(old)] == old else 1
+    return {"commits": queue, "start": start}
 
 
 def root(path):
@@ -88,10 +126,9 @@ def running(address):
         return True
 
 
-def refresh(address, *, branches):
-    # Old editors interpret a registry with branch metadata as an empty
-    # list and would close every tab. Only use the new RPC for that format.
-    method = "sync_branch_review" if branches else "sync_review"
+def refresh(address):
+    # Older editors read a different registry and cannot display queues.
+    method = "sync_commit_review"
     result = subprocess.run(
         ["nvim", "--server", str(address), "--remote-expr",
          f"luaeval('{method}()')"],
@@ -103,7 +140,8 @@ def refresh(address, *, branches):
 
 
 def launch(thread, roots):
-    address = state_path(thread).with_suffix(".sock")
+    address = socket_path(thread)
+    address.parent.mkdir(mode=0o700, exist_ok=True)
     address.unlink(missing_ok=True)
     instance = "jump-" + thread if os.getenv("REVIEW_JUMP") else thread
     process = subprocess.Popen(
@@ -127,12 +165,11 @@ def launch(thread, roots):
 
 
 def run(thread, action, paths, *, base=None, status=False):
-    directory().mkdir(mode=0o700, exist_ok=True)
-    with state_path(thread).with_suffix(".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with locked():
         previous = load(thread)
         roots = previous["roots"].copy()
         branches = previous["branches"].copy()
+        commits = previous["commits"].copy()
         if action == "add":
             roots.extend(root(path) for path in paths or ["."])
             roots = list(dict.fromkeys(roots))
@@ -149,19 +186,23 @@ def run(thread, action, paths, *, base=None, status=False):
                 raise ValueError("Specify --base or --status for a repository")
             elif not roots:
                 roots = [root(".")]
+            elif not os.getenv("REVIEW_JUMP"):
+                for repo, queue in commits.items():
+                    branches[repo] = session_view(queue, branches.get(repo, {}))
         elif action == "finish":
             removed = {root(path) for path in paths} if paths else set(roots)
             roots = [repo for repo in roots if repo not in removed]
             for repo in removed:
                 branches.pop(repo, None)
+                commits.pop(repo, None)
         else:
             raise ValueError(f"Unknown review action: {action}")
 
-        save(thread, roots, branches)
-        address = state_path(thread).with_suffix(".sock")
+        save(thread, roots, branches, commits)
+        address = socket_path(thread)
         if running(address):
             try:
-                refresh(address, branches=branches)
+                refresh(address)
             except Exception:
                 save(thread, **previous)
                 raise
@@ -173,6 +214,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("add").add_argument("paths", nargs="*")
+    commit = commands.add_parser("commit")
+    commit.add_argument("-m", dest="messages", action="append", required=True)
+    commit.add_argument("paths", nargs="+")
+    register = commands.add_parser("record")
+    register.add_argument("revision")
     show = commands.add_parser("show")
     mode = show.add_mutually_exclusive_group()
     mode.add_argument("--base", help="Review commits up to HEAD")
@@ -183,7 +229,13 @@ if __name__ == "__main__":
     if not os.getenv("CODEX_THREAD_ID"):
         parser.error("Run inside a Codex thread (CODEX_THREAD_ID is missing)")
     thread = os.environ["CODEX_THREAD_ID"]
-    if args.action == "show":
+    if args.action == "commit":
+        revision = record(thread, root("."), paths=args.paths,
+                          messages=args.messages)
+        print(revision)
+    elif args.action == "record":
+        print(record(thread, root("."), args.revision))
+    elif args.action == "show":
         run(thread, "show", [args.repo] if args.repo else [],
             base=args.base, status=args.status)
     else:

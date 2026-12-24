@@ -1,4 +1,4 @@
--- Render an immutable pair of revisions in the current repository tab.
+-- Review the supplied commits in order, comparing each to its own parent.
 local api = vim.api
 local namespace = api.nvim_create_namespace("BranchMessages")
 
@@ -10,12 +10,13 @@ local function git(root, args)
   return vim.split(result.stdout, "\0", { plain = true, trimempty = true })
 end
 
-local function history(root, range)
+local function history(root, revisions)
   -- Read the messages in one process, even on a long branch.
-  local records = git(root, {
-    "log", "--reverse", "-z", "--format=%H %P%n%B", range, "--",
-  })
-  local commits, by_hash = {}, {}
+  local args = { "log", "--no-walk=unsorted", "-z", "--format=%H %P%n%B" }
+  vim.list_extend(args, revisions)
+  table.insert(args, "--")
+  local records = git(root, args)
+  local commits = {}
   for index, record in ipairs(records) do
     local header, message = record:match("^([^\n]+)\n(.*)$")
     local hash, parent = header:match("^(%x+) (%x*)")
@@ -23,9 +24,11 @@ local function history(root, range)
       hash = hash, parent = parent, index = index,
       message = vim.split(vim.trim(message), "\n"),
     }
-    commits[index], by_hash[hash] = commit, commit
+    assert(hash == revisions[index], "Git returned a different commit")
+    commits[index] = commit
   end
-  return commits, by_hash
+  assert(#commits == #revisions and #commits > 0, "Missing review commits")
+  return commits
 end
 
 local function changes(root, older, newer)
@@ -43,69 +46,48 @@ local function changes(root, older, newer)
   return files
 end
 
-local function open(root, branch)
-  local range = branch.base .. ".." .. branch.tip
-  local commits, by_hash = history(root, range)
+local function open(root, branch, resume)
+  local commits = history(root, branch.commits)
+  local tab = api.nvim_get_current_tabpage()
   local window, list = api.nvim_get_current_win(), api.nvim_get_current_buf()
   vim.bo.buftype = "nofile"
   vim.bo.bufhidden = "wipe"
   vim.bo.swapfile = false
   vim.wo.cursorline = true
-  local label = branch.target .. "..." .. branch.tip:sub(1, 7)
+  local label = (branch.target or "session") .. "..."
+    .. commits[#commits].hash:sub(1, 7)
   api.nvim_buf_set_name(list, "review://" .. list .. "/" .. label)
 
-  local panes, commit_at = {}, {}
+  local panes = {}
   local selected, files, chosen, older, newer
-  local expanded, branch_line, branch_commit = true, 1, nil
-
-  local function visible_commits()
-    if selected then return { selected } end
-    if not chosen then return commits end
-    local hashes = git(root, {
-      "--literal-pathspecs", "log", "-z", "--reverse", "--format=%H",
-      range, "--", files[chosen].path,
-    })
-    local relevant = {}
-    for _, hash in ipairs(hashes) do
-      local commit = assert(by_hash[hash], "Unknown commit " .. hash)
-      table.insert(relevant, commit)
-    end
-    return relevant
-  end
+  local expanded = not resume or resume.expanded
 
   local function render(row)
+    vim.t[tab].review_position = {
+      index = selected.index, row = chosen or 0, expanded = expanded,
+    }
     local lines, highlights = {}, {}
-    commit_at = {}
     for _, file in ipairs(files) do
       table.insert(lines, file.status .. "\t" .. vim.fn.strtrans(file.path))
     end
     if #files == 0 then table.insert(lines, "Нет изменений") end
     table.insert(lines, "")
-    local title = selected
-      and ("Коммит %d/%d"):format(selected.index, #commits)
-      or "Вся ветка"
+    local title = ("Коммит %d/%d"):format(selected.index, #commits)
     if chosen then
       title = title .. " · " .. vim.fn.strtrans(files[chosen].path)
     end
     local toggle = expanded and "   m свернуть" or "   m раскрыть"
     table.insert(lines, title .. toggle
-      .. "   Ctrl-p/n файлы   [ ] коммиты   BS вся ветка")
+      .. "   Ctrl-p/n файлы   [ ] коммиты")
     highlights[#lines] = "Title"
-    for _, commit in ipairs(visible_commits()) do
-      local subject = commit.message[1] or ""
-      table.insert(lines, commit.hash:sub(1, 7) .. " " .. subject)
-      highlights[#lines] = "Function"
-      commit_at[#lines] = commit
-      if not selected and branch_commit == commit then
-        row, branch_commit = #lines, nil
-      end
-      if expanded then
-        for index = 2, #commit.message do
-          local text = commit.message[index]
-          if not text:match("^Co%-authored%-by:") then
-            table.insert(lines, "    " .. text)
-            commit_at[#lines] = commit
-          end
+    local subject = selected.message[1] or ""
+    table.insert(lines, selected.hash:sub(1, 7) .. " " .. subject)
+    highlights[#lines] = "Function"
+    if expanded then
+      for index = 2, #selected.message do
+        local text = selected.message[index]
+        if not text:match("^Co%-authored%-by:") then
+          table.insert(lines, "    " .. text)
         end
       end
     end
@@ -144,21 +126,15 @@ local function open(root, branch)
   end
 
   local open_file
-  local function select_commit(commit)
-    if files and selected == commit then return end
-    if files and not selected then
-      branch_line = api.nvim_win_get_cursor(window)[1]
-      branch_commit = commit_at[branch_line]
-    end
+  local function select_commit(commit, row)
     clear()
     selected = commit
-    older = commit and commit.parent or branch.base
-    newer = commit and commit.hash or branch.tip
+    older, newer = commit.parent, commit.hash
     files = changes(root, older, newer)
-    if commit and files[1] then
-      open_file(1)
+    if files[row] then
+      open_file(row)
     else
-      render(commit and 1 or branch_line)
+      render(1)
     end
   end
 
@@ -172,10 +148,8 @@ local function open(root, branch)
   end
 
   local function move_commit(step)
-    local start = step > 0 and 0 or #commits + 1
-    local index = selected and selected.index or start
-    local next_commit = commits[index + step]
-    if next_commit then select_commit(next_commit) end
+    local next_commit = commits[selected.index + step]
+    if next_commit then select_commit(next_commit, 1) end
   end
 
   local function navigation(buffer)
@@ -186,7 +160,6 @@ local function open(root, branch)
     map("<C-p>", function() move_file(-1) end)
     map("]", function() move_commit(1) end)
     map("[", function() move_commit(-1) end)
-    map("<BS>", function() select_commit(nil) end)
     map("m", function()
       expanded = not expanded
       render()
@@ -223,14 +196,14 @@ local function open(root, branch)
   end
 
   navigation(list)
-  vim.keymap.set("n", "dd", function()
+  local function open_selected()
     open_file(vim.fn.line("."))
-  end, { buffer = list })
-  vim.keymap.set("n", "<CR>", function()
-    local row = vim.fn.line(".")
-    if commit_at[row] then select_commit(commit_at[row]) else open_file(row) end
-  end, { buffer = list })
-  select_commit(commits[1])
+  end
+  vim.keymap.set("n", "dd", open_selected, { buffer = list })
+  vim.keymap.set("n", "<CR>", open_selected, { buffer = list })
+  local index = resume and resume.index or branch.start or 1
+  select_commit(assert(commits[index], "Invalid review index"),
+                resume and resume.row or 1)
 end
 
 return open

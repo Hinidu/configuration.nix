@@ -55,6 +55,7 @@ def waitingLines:
 def reviewLines:
   [.reviews[]?
    | (if .open then "▶ " else "· " end) + .name
+     + (if .count > 0 then " · " + (.count | tostring) else "" end)
      + (if .others == [] then "" else " \uf071 " + (.others | join(", ")) end)
    | sessions::wrap($columns - 4)[]
    | indent + (escape | ageColor)];

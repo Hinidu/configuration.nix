@@ -17,9 +17,22 @@ class ReviewTest(unittest.TestCase):
         self.frontend = self.runtime / "front|end"
         for repo in [self.backend, self.frontend]:
             subprocess.run(["git", "init", "-q", repo], check=True)
-        environment = patch.dict(os.environ, XDG_RUNTIME_DIR=storage.name)
+        environment = patch.dict(
+            os.environ, XDG_RUNTIME_DIR=storage.name,
+            XDG_STATE_HOME=str(self.runtime / "state"),
+        )
         environment.start()
         self.addCleanup(environment.stop)
+
+    def test_persistent_registry(self):
+        review.run("one", "add", [self.backend])
+        self.assertTrue(review.state_path("one").is_relative_to(
+            self.runtime / "state"
+        ))
+        with patch.dict(os.environ, XDG_RUNTIME_DIR="/run/new"):
+            self.assertEqual(review.repositories("one"), [str(self.backend)])
+            self.assertEqual(review.socket_path("one").parent,
+                             Path("/run/new/agents-review"))
 
     def test_registration(self):
         nested = self.backend / "src"

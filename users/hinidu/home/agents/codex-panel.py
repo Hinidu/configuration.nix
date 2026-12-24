@@ -380,17 +380,20 @@ def annotate_reviews(sessions, focused):
         session["id"]: number for number, session in enumerate(sessions, 1)
     }
     registered = {
-        path.stem: review.repositories(path.stem)
+        path.stem: review.load(path.stem)
         for path in review.directory().glob("*.json")
     }
-    for thread, roots in registered.items():
-        for root in roots:
+    for thread, state in registered.items():
+        for root in state["roots"]:
             owners.setdefault(root, []).append(thread)
     for session in sessions:
         thread = session["id"]
         session["focused"] = thread == focused
         session["reviews"] = []
-        for root in registered.get(thread, []):
+        if thread not in registered:
+            continue
+        state = registered[thread]
+        for root in state["roots"]:
             others = [
                 f"#{numbers[owner]}" if owner in numbers else "…"
                 for owner in owners[root] if owner != thread
@@ -398,7 +401,8 @@ def annotate_reviews(sessions, focused):
             session["reviews"].append({
                 "name": Path(root).name,
                 "others": others,
-                "open": review.state_path(thread).with_suffix(".sock").exists(),
+                "count": len(state["commits"].get(root, [])),
+                "open": review.socket_path(thread).exists(),
             })
 
 
