@@ -139,7 +139,7 @@ local function open(root, branch)
         api.nvim_win_close(pane, false)
       end
     end
-    panes, chosen, expanded = {}, nil, true
+    panes, chosen = {}, nil
     api.nvim_set_current_win(window)
   end
 
@@ -207,7 +207,7 @@ local function open(root, branch)
     local file = files[row]
     if not file then return end
     clear()
-    chosen, expanded = row, false
+    chosen = row
     vim.cmd("belowright new")
     local revision = file.status == "D" and older or newer
     vim.cmd("Gedit " .. vim.fn.fnameescape(revision .. ":" .. file.path))
