@@ -84,11 +84,12 @@ class PanelTest(unittest.TestCase):
         ):
             review.save("test", ["/work/backend"])
             review.save("other", ["/work/backend"])
+            review.state_path("test").with_suffix(".sock").touch()
             panel_module["annotate_reviews"]([first, second], "test")
         self.assertTrue(first["focused"])
         self.assertFalse(second["focused"])
-        self.assertIn("backend ⚠ #2", "".join(self.rows(first)))
-        self.assertIn("backend ⚠ #1", "".join(self.rows(second)))
+        self.assertIn("▶ backend \uf071 #2", "".join(self.rows(first)))
+        self.assertIn("· backend \uf071 #1", "".join(self.rows(second)))
 
     @patch("review.run")
     def test_only_confirmed_archives_close(self, run):
