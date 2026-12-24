@@ -70,15 +70,15 @@ local function open(root, branch, resume)
     for _, file in ipairs(files) do
       table.insert(lines, file.status .. "\t" .. vim.fn.strtrans(file.path))
     end
-    if #files == 0 then table.insert(lines, "Нет изменений") end
+    if #files == 0 then table.insert(lines, "No changes") end
     table.insert(lines, "")
-    local title = ("Коммит %d/%d"):format(selected.index, #commits)
+    local title = ("Commit %d/%d"):format(selected.index, #commits)
     if chosen then
       title = title .. " · " .. vim.fn.strtrans(files[chosen].path)
     end
-    local toggle = expanded and "   m свернуть" or "   m раскрыть"
+    local toggle = expanded and "   m collapse" or "   m expand"
     table.insert(lines, title .. toggle
-      .. "   Ctrl-p/n файлы   [ ] коммиты")
+      .. "   Ctrl-p/n files   [ ] commits")
     highlights[#lines] = "Title"
     local subject = selected.message[1] or ""
     table.insert(lines, selected.hash:sub(1, 7) .. " " .. subject)
@@ -143,14 +143,15 @@ local function open(root, branch, resume)
   end
 
   local function move_file(step)
-    if #files == 0 then return hint("В коммите нет файлов") end
+    if #files == 0 then return hint("No files in this commit") end
     local row = chosen
     if api.nvim_get_current_win() == window then
       row = vim.fn.line(".")
       if row > #files then row = step > 0 and 0 or #files + 1 end
     end
     if not files[row + step] then
-      return hint(step > 0 and "Это последний файл" or "Это первый файл")
+      return hint(step > 0 and "Already at the last file"
+        or "Already at the first file")
     end
     open_file(row + step)
   end
@@ -158,7 +159,8 @@ local function open(root, branch, resume)
   local function move_commit(step)
     local next_commit = commits[selected.index + step]
     if not next_commit then
-      return hint(step > 0 and "Это последний коммит" or "Это первый коммит")
+      return hint(step > 0 and "Already at the last commit"
+        or "Already at the first commit")
     end
     select_commit(next_commit, 1)
   end
