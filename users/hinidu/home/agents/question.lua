@@ -12,6 +12,7 @@ local function prompt(root, context)
     border = "rounded", title = " Ask Codex ", style = "minimal",
     footer = " Enter send · Esc cancel ",
   })
+  vim.wo[window].winhighlight = "NormalFloat:Normal,FloatBorder:Normal"
   vim.wo[window].wrap = true
   local sending = false
   local function close()

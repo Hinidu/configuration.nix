@@ -12,6 +12,8 @@ return function(press)
   local function prompt(keys)
     press(keys .. "<Space>q")
     assert(api.nvim_win_get_config(0).relative == "editor")
+    assert(vim.wo.winhighlight:find("NormalFloat:Normal", 1, true))
+    assert(vim.wo.winhighlight:find("FloatBorder:Normal", 1, true))
     vim.cmd.stopinsert()
   end
   prompt("gg0v2l")
@@ -31,9 +33,13 @@ return function(press)
   assert(sent:find("a file:1", 1, true))
   assert(sent:find("\naft\n", 1, true))
   complete({ code = 1, stderr = "Offline" })
-  vim.wait(50)
+  complete = nil
+  assert(vim.wait(500, function()
+    return vim.bo.modifiable
+  end), "Question did not become editable after a failed send")
   assert(api.nvim_get_current_line() == "Зачем?")
   press("<CR>")
+  assert(complete, "Retry did not send the question")
   complete({ code = 0 })
   assert(vim.wait(500, function()
     return api.nvim_get_current_win() == original
