@@ -61,6 +61,7 @@
     protobuf
     (python3.withPackages (
       ps: with ps; [
+        aiohttp
         boto3
         paramiko
         pandas
