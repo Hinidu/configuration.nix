@@ -19,6 +19,7 @@ panel_module = runpy.run_path(directory / "codex-panel.py")
 class PanelTest(unittest.TestCase):
     def setUp(self):
         self.history = {}
+        self.threads = None
         self.pending = {}
         self.status = "inProgress"
         self.entries = [
@@ -30,10 +31,13 @@ class PanelTest(unittest.TestCase):
         if method == "thread/loaded/list":
             return []
         if method == "thread/list":
+            if self.threads is not None:
+                return self.threads
             active = self.status in ("inProgress", "unavailable")
             status = "active" if active else "idle"
             return [dict(id="test", cwd="/", name="Test", updatedAt=time.time(),
-                         historyMode="paginated", status=dict(type=status))]
+                         createdAt=0, historyMode="paginated",
+                         status=dict(type=status))]
         if method == "thread/items/list":
             cursor = params["cursor"]
             start = 0
@@ -52,6 +56,19 @@ class PanelTest(unittest.TestCase):
     def session(self):
         sessions, _ = panel_module["session_list"](self, self.history)
         return sessions[0]
+
+    def test_active_order_survives_updates(self):
+        template, = self.pages("thread/list")
+        older = dict(template, id="z", createdAt=1)
+        newer = dict(template, id="a", createdAt=2)
+        sibling = dict(template, id="b", createdAt=2)
+        for recent_first in ([sibling, newer, older], [older, sibling, newer]):
+            for minutes, thread in enumerate(recent_first):
+                thread["updatedAt"] = time.time() - 60 * minutes
+            self.threads = recent_first
+            sessions, _ = panel_module["session_list"](self, self.history)
+            self.assertEqual([session["id"] for session in sessions],
+                             ["z", "a", "b"])
 
     def test_working_with_questions(self):
         session = self.session()

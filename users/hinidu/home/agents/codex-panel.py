@@ -252,9 +252,16 @@ def session_list(server, history):
         if previews and session["id"] in replay:
             session["needs"] = "\n".join(previews)
     priority = {"blocked": 0, "working": 1, "scheduled": 1, "done": 2}
-    sessions.sort(key=lambda session: (
-        priority.get(session["state"], 1), -session["since"], session["id"]
-    ))
+
+    def session_order(session):
+        thread_id = session["id"]
+        state = session["state"]
+        # Progress updates must not move the number used to focus a session.
+        if state in ("working", "scheduled"):
+            return priority[state], threads[thread_id]["createdAt"], thread_id
+        return priority.get(state, 1), -session["since"], thread_id
+
+    sessions.sort(key=session_order)
     return sessions[:9], loaded
 
 
