@@ -66,6 +66,14 @@ let
   agentsPython = pkgs.python3.withPackages (packages: [
     packages.websocket-client
   ]);
+  browser = pkgs.writeShellApplication {
+    name = "agents-browser";
+    runtimeInputs = with pkgs; [ coreutils google-chrome nodejs util-linux ];
+    text = ''
+      driver=${pkgs.playwright-driver}
+      client=${./agents/browser.cjs}
+    '' + builtins.readFile ./agents/browser.sh;
+  };
   review = pkgs.writeShellApplication {
     name = "agents-review";
     runtimeInputs = [ pkgs.git ];
@@ -154,7 +162,7 @@ let
   };
 in
 {
-  home.packages = [ agentsPanel focusWindow panelSession review ];
+  home.packages = [ agentsPanel browser focusWindow panelSession review ];
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {
