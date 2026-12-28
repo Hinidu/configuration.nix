@@ -47,7 +47,7 @@ let
 
   remoteServers = {
     discovery-portal.url =
-      "https://discovery-portal.vk.team/_discovery-portal-mcp/mcp";
+      "https://discovery.vk.team/_discovery-portal-mcp/mcp";
     docs-vk-team.url = "https://mcp.aiflow.vk.team/mcp/rag-docs";
     nova.url = "https://one.vk.team/_agw/mcp-gateway/mcp";
     one-cloud.url = "https://mcp.cloud.vk.team/mcp";
