@@ -155,6 +155,7 @@ class LocalServer:
     def __init__(self):
         self.status = {"type": "idle"}
         self.archived = self.resume_error = self.drop_reply = False
+        self.cwd = "/"
         self.messages = []
         self.queue = []
         self.turns = []
@@ -165,7 +166,7 @@ class LocalServer:
             assert params["archived"] is False
             if self.archived:
                 return []
-            return [{"id": "first", "status": self.status}]
+            return [{"id": "first", "status": self.status, "cwd": self.cwd}]
         if method == "thread/queue/list":
             return self.queue
         raise AssertionError(method)

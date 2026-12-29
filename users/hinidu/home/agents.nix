@@ -81,7 +81,11 @@ let
   };
   schedule = pkgs.writeShellApplication {
     name = "agents-schedule";
+    runtimeInputs = [ pkgs.systemd ];
     text = ''
+      # The user manager's PATH omits tools such as mcc. Keep the system
+      # Codex wrapper ahead of locally installed programs.
+      export PATH="$PATH:/run/current-system/sw/bin:$HOME/.local/bin"
       exec ${agentsPython}/bin/python3 ${filters}/agent_schedule.py "$@"
     '';
   };
@@ -186,6 +190,16 @@ in
     Service = {
       Type = "oneshot";
       ExecStart = "${pkgs.lib.getExe schedule} dispatch";
+    };
+  };
+
+  # A slow check must neither delay reminders nor overlap its next tick.
+  systemd.user.services."agents-monitor@" = {
+    Unit.Description = "Check local Codex monitor %i";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.lib.getExe schedule} check %i";
+      TimeoutStartSec = "11min";
     };
   };
 
