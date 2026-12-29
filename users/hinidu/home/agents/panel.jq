@@ -50,7 +50,8 @@ def waitLines($glyph; $hex; $text; $maxLines):
         + (.value | escape | questionColor));
 
 def waitingLines:
-  [.commands[] | waitLines(shellIcon; "#268BD2"; .; maxTaskLines)[]];
+  [.commands[] | waitLines(shellIcon; "#268BD2"; .; maxTaskLines)[]]
+  + [.reminders[] | waitLines(""; "#268BD2"; .; maxTaskLines)[]];
 
 def reviewLines:
   [.reviews[]?

@@ -1,6 +1,8 @@
 """Conky snapshot and XMonad selection for the local Codex daemon."""
 
+from datetime import datetime
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -9,6 +11,7 @@ import sys
 import tempfile
 import time
 
+import agent_schedule
 import review
 
 from websocket import WebSocketException, WebSocketTimeoutException
@@ -154,7 +157,45 @@ def last_turn_questions(server, thread, history):
     return pending
 
 
+def interval_text(seconds):
+    if seconds <= 0 or seconds % 60:
+        raise ValueError(f"Invalid schedule interval: {seconds}s")
+    if seconds % 86400 == 0:
+        return "день" if seconds == 86400 else f"{seconds // 86400} д"
+    hours, minutes = divmod(seconds // 60, 60)
+    if not minutes:
+        return "час" if hours == 1 else f"{hours} ч"
+    if not hours:
+        return "минуту" if minutes == 1 else f"{minutes} мин"
+    return f"{hours} ч {minutes} мин"
+
+
+def scheduled_waits():
+    now = time.time()
+    today = datetime.fromtimestamp(now).date()
+    waits = {}
+    for task in agent_schedule.pending():
+        due = datetime.fromtimestamp(task["due"])
+        days = (due.date() - today).days
+        if days == 0:
+            when = due.strftime("%H:%M")
+        elif days == 1:
+            when = due.strftime("Завтра в %H:%M")
+        else:
+            when = due.strftime("%d.%m %H:%M")
+        if task["due"] <= now:
+            when += " · ждёт отправки"
+        elif task["period"]:
+            when += " · раз в " + interval_text(task["period"])
+        elif days == 0:
+            minutes = math.ceil((task["due"] - now) / 60)
+            when += " · через " + interval_text(minutes * 60)
+        waits.setdefault(task["thread"], []).append(when + "\n" + task["title"])
+    return waits
+
+
 def session_list(server, history):
+    waits = scheduled_waits()
     loaded = set(server.pages("thread/loaded/list"))
     threads = {
         thread["id"]: thread
@@ -203,13 +244,14 @@ def session_list(server, history):
                 question = last_turn_questions(server, thread, history)
                 if question and state == "done":
                     state = "blocked"
-                elif commands and state == "done":
-                    state = "scheduled"
         except RequestError as error:
             history.pop(thread_id, None)
             print(error, file=sys.stderr)
             if not question:
                 warning = "Детали сессии недоступны"
+        reminders = waits.get(thread_id, [])
+        if state == "done" and (commands or reminders):
+            state = "scheduled"
         name = (
             thread.get("name") or thread["preview"].strip()[:100] or thread_id
         )
@@ -222,6 +264,7 @@ def session_list(server, history):
             needs=question,
             warning=warning,
             commands=commands,
+            reminders=reminders,
         ))
 
     # Allow time for replays that did not arrive during the other RPCs.

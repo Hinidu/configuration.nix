@@ -1,6 +1,8 @@
 import contextlib
+from datetime import datetime
 import io
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -9,6 +11,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+import agent_schedule as schedule
 import review
 
 
@@ -18,6 +21,8 @@ panel_module = runpy.run_path(directory / "codex-panel.py")
 
 class PanelTest(unittest.TestCase):
     def setUp(self):
+        storage = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, XDG_STATE_HOME=storage))
         self.history = {}
         self.threads = None
         self.pending = {}
@@ -170,6 +175,53 @@ class PanelTest(unittest.TestCase):
 
     def test_finished_without_question(self):
         self.assertEqual(self.finish("Done.")["state"], "done")
+
+    def test_waits_follow_their_thread_in_deadline_order(self):
+        now = int(datetime(2026, 12, 29, 14, 7).timestamp())
+        schedule.add("test", now + 1800, 900, "Сборка", "Private")
+        schedule.add("other", now + 60, None, "Hidden", "Another")
+        first = schedule.add("test", now + 1380, None, "Выкладка $x", "Check")
+        with patch("time.time", return_value=now):
+            session = self.finish("Done.")
+            self.assertEqual(session["state"], "scheduled")
+            rows = self.rows(session)
+            self.assertIn("", rows[0])
+            text = "\n".join(rows)
+            self.assertIn("14:30 · через 23 мин", text)
+            self.assertIn("14:37 · раз в 15 мин", text)
+            self.assertLess(text.index("Выкладка $$x"), text.index("Сборка"))
+            self.assertNotIn("Private", text)
+            self.assertNotIn("Hidden", text)
+            for row in rows:
+                if row.strip():
+                    self.assertTrue(row.startswith("1\t"), row)
+            schedule.cancel("test", first)
+            self.assertNotIn("Выкладка", "".join(self.rows()))
+
+    def test_waits_preserve_working_and_blocked_states(self):
+        now = int(datetime(2026, 12, 29, 23, 55).timestamp())
+        schedule.add("test", now + 600, None, "Завтра", "Check")
+        with patch("time.time", return_value=now):
+            working = self.session()
+            self.assertEqual(working["state"], "working")
+            self.assertIn("Завтра в 00:05", "".join(self.rows(working)))
+            blocked = self.finish("Deploy?")
+            self.assertEqual(blocked["state"], "blocked")
+            rows = self.rows(blocked)
+            self.assertIn("", rows[0])
+            self.assertIn("Deploy?", "".join(rows))
+            self.assertIn("Завтра в 00:05", "".join(rows))
+        with patch("time.time", return_value=now + 720):
+            self.assertIn("ждёт отправки", "".join(self.rows()))
+
+    def test_long_wait_and_a_daily_schedule(self):
+        now = int(datetime(2026, 12, 29, 8, 59, 59).timestamp())
+        schedule.add("test", now + 28801, None, "Сегодня", "Check")
+        schedule.add("test", now + 172801, 86400, "Дальше", "Check")
+        with patch("time.time", return_value=now):
+            text = "".join(self.rows())
+            self.assertIn("17:00 · через 8 ч 1 мин", text)
+            self.assertIn("31.12 09:00 · раз в день", text)
 
     def test_interrupted(self):
         self.session()
