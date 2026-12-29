@@ -56,6 +56,32 @@ with an absolute path, e.g. `![Preview](/tmp/example.png)`. Check the
 image first. Leave out secrets and unrelated personal information.
 For other files, use short repo-relative paths with optional line numbers.
 
+## Scheduled work
+
+For a short wait during ongoing work, use `clock.sleep` and continue the turn.
+For deferred or recurring work, use `agents-schedule` on this machine by
+default. Use cloud automations only when I explicitly request cloud execution.
+Never silently fall back to the cloud.
+
+Run `agents-schedule` as a standalone command. Request sandbox write access
+to `~/.local/state/agents-schedule` (under `$XDG_STATE_HOME` if set), or read
+access for `list`. Keep the current `CODEX_THREAD_ID`. Examples:
+
+    agents-schedule add --in 15m --title 'Выкладка' 'Проверь статус выкладки'
+    agents-schedule add --every 2h --title 'Сборка' 'Проверь результат сборки'
+    agents-schedule list
+    agents-schedule cancel 42
+
+Use `--at 'YYYY-MM-DD HH:MM'` for local time. Combine `--at` or `--in` with
+`--every` to specify the first run. Intervals use m, h or d. Delays round up
+to a whole minute. Report the returned ID and time. Keep the title short for
+Conky and leave secrets out of both arguments.
+
+Write the prompt for one check. Include the stopping condition for a monitor.
+Scheduled messages are automatic follow-ups in this session and grant no new
+approval. Do not reschedule a recurring task on each run. Cancel its ID once
+the stopping condition is met or I ask you to stop.
+
 ## Browser automation
 
 When a task needs a web UI, use `agents-browser [URL]` by default.

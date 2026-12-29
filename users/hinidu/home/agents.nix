@@ -79,6 +79,12 @@ let
     runtimeInputs = [ pkgs.git ];
     text = ''exec ${agentsPython}/bin/python3 ${filters}/review.py "$@"'';
   };
+  schedule = pkgs.writeShellApplication {
+    name = "agents-schedule";
+    text = ''
+      exec ${agentsPython}/bin/python3 ${filters}/agent_schedule.py "$@"
+    '';
+  };
   codexPanel = pkgs.writeShellApplication {
     name = "codex-panel";
     runtimeInputs = with pkgs; [ jq xdotool libnotify ];
@@ -162,7 +168,38 @@ let
   };
 in
 {
-  home.packages = [ agentsPanel browser focusWindow panelSession review ];
+  home.packages = [
+    agentsPanel
+    browser
+    focusWindow
+    panelSession
+    review
+    schedule
+  ];
+
+  systemd.user.services.agents-schedule = {
+    Unit = {
+      Description = "Deliver due messages to local Codex sessions";
+      ConditionPathExists =
+        "${config.xdg.stateHome}/agents-schedule/tasks.sqlite3";
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.lib.getExe schedule} dispatch";
+    };
+  };
+
+  # One wall-clock timer for all sessions. On login or wake the dispatcher
+  # checks every overdue task, even if systemd coalesced many elapsed minutes.
+  systemd.user.timers.agents-schedule = {
+    Unit.Description = "Check local Codex schedules every minute";
+    Timer = {
+      OnCalendar = "*-*-* *:*:00";
+      AccuracySec = "1s";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
 
   xdg.configFile."conky/agents-panel.conf".text = ''
     conky.config = {
