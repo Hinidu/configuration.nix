@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,9 @@ class MonitorTest(unittest.TestCase):
 from pathlib import Path
 import sys
 assert Path.cwd() == Path({str(self.root)!r})
+if not Path(".git").exists() and "--skip-git-repo-check" not in sys.argv:
+    sys.exit("Not inside a trusted directory")
+assert "--trust" not in sys.argv
 assert "--ephemeral" in sys.argv and "--no-daemon" in sys.argv
 assert "--output-schema" in sys.argv
 assert "private" not in str(sys.argv)
@@ -102,11 +106,38 @@ print("noisy stdout")
         self.start_monitor()
         self.server.status = {"type": "notLoaded"}
         self.check({"state": "15 of 83", "report": "", "done": False})
+        self.assertFalse(self.server.messages)
         self.assertEqual(schedule.pending()[0]["due"], 900)
         self.check({"state": "18 of 83", "report": "", "done": False}, 910)
         self.assertIn("15 of 83", self.input_text())
         self.assertEqual(self.server.status["type"], "notLoaded")
         self.assertFalse(self.server.messages)
+
+    def test_cli_failure_keeps_diagnostics_private(self):
+        self.start_monitor()
+        command = self.root / "codex"
+        command.write_text(f"""#!{sys.executable}
+import sys
+print("x" * 9000, file=sys.stderr)
+if "--json" not in sys.argv:
+    print(sys.stdin.read(), file=sys.stderr)
+print("private tool output")
+sys.exit("Cannot load configuration")
+""")
+        command.chmod(0o700)
+        with patch.dict(os.environ, PATH=str(self.root)):
+            with contextlib.redirect_stderr(io.StringIO()) as journal:
+                schedule.run_monitor(1)
+        log = schedule.database().parent / "monitor-1.stderr"
+        self.assertIn(str(log), journal.getvalue())
+        self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
+        self.assertLessEqual(log.stat().st_size, 8192)
+        self.assertIn("Cannot load configuration", log.read_text())
+        self.assertNotIn("private", log.read_text())
+        self.assertNotIn("Cannot load configuration", journal.getvalue())
+        self.assertEqual(len(self.server.messages), 1)
+        self.assertNotIn("Cannot load configuration", self.server.messages[0])
+        self.assertEqual(schedule.pending()[0]["due"], 900)
 
     def test_only_reports_reach_the_owner_and_completion_stops_the_task(self):
         self.start_monitor()

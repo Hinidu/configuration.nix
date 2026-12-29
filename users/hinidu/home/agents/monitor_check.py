@@ -42,14 +42,15 @@ stopping condition and always include a final report when done.
         schema = Path(directory) / "schema.json"
         output = Path(directory) / "result.json"
         schema.write_text(json.dumps(SCHEMA))
-        # Use the system wrapper, including the work laptop's proxy. Keep
-        # prompts, tool transcripts and credentials out of argv and journald.
+        # The owning project's cwd can be a parent of several repositories.
+        # JSON mode sends the transcript to stdout, separate from diagnostics.
         subprocess.run([
             "codex", "--no-daemon", "-a", "on-request", "exec",
+            "--skip-git-repo-check", "--json", "--color", "never",
             "--ephemeral", "--no-subagents", "--output-schema", schema,
             "--output-last-message", output, "-",
-        ], cwd=cwd, text=True, input=request, stdout=subprocess.DEVNULL,
-           stderr=subprocess.DEVNULL, check=True, timeout=600)
+        ], cwd=cwd, input=request.encode(), stdout=subprocess.DEVNULL,
+           stderr=subprocess.PIPE, check=True, timeout=600)
         result = json.loads(output.read_text())
     if (not isinstance(result, dict) or set(result) != set(SCHEMA["required"])
             or not isinstance(result["state"], str)

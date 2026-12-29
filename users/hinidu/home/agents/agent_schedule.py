@@ -11,6 +11,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 
 from websocket import WebSocketException
@@ -190,6 +191,24 @@ def finish(task, now):
                        (json.dumps(result), current["id"]))
 
 
+def log_monitor_error(task_id, error):
+    print(f"Monitor #{task_id}: {error}", file=sys.stderr)
+    diagnostics = getattr(error, "stderr", None)
+    if not diagnostics:
+        return
+    # Diagnostics may contain private details. Only log the path to journald.
+    log = database().parent / f"monitor-{task_id}.stderr"
+    try:
+        with tempfile.TemporaryDirectory(dir=log.parent) as directory:
+            pending_log = Path(directory) / log.name
+            pending_log.write_bytes(diagnostics[-8192:])
+            pending_log.chmod(0o600)
+            pending_log.replace(log)
+        print(f"Codex stderr: {log}", file=sys.stderr)
+    except OSError as log_error:
+        print(f"Could not save {log}: {log_error}", file=sys.stderr)
+
+
 def run_monitor(task_id):
     # systemd serializes runs of each instance. Never hold a database lock
     # or a connection to the owning thread during the potentially long check.
@@ -209,7 +228,7 @@ def run_monitor(task_id):
                 result = check_monitor(cwd, task["prompt"], previous["state"])
             except (OSError, subprocess.SubprocessError, ValueError) as error:
                 # Preserve the last good observation and alert once per outage.
-                print(f"Monitor #{task_id}: {error}", file=sys.stderr)
+                log_monitor_error(task_id, error)
                 report = ("Проверка не удалась. Повторю по расписанию."
                           if not previous.get("failed") else "")
                 result = dict(state=previous["state"], report=report,
