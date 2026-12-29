@@ -56,6 +56,12 @@ with an absolute path, e.g. `![Preview](/tmp/example.png)`. Check the
 image first. Leave out secrets and unrelated personal information.
 For other files, use short repo-relative paths with optional line numbers.
 
+When designing inline previews for the Codex terminal, use large labels
+and aim for a width-to-height ratio of at least 2:1. Codex gives these
+previews more space. Split dense charts into panels if needed. Keep the
+`file://` link to the original. For detailed images and screenshots, also
+open the original in the Codex sidebar with `open_in_codex` when available.
+
 ## Scheduled work
 
 For a short wait during ongoing work, use `clock.sleep` and continue the turn.
