@@ -75,15 +75,33 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(session["state"], "working")
         self.assertEqual(session["needs"], "First?\nSecond?")
 
-    def rows(self, session=None):
-        if session is None:
-            session = self.session()
+    def test_old_sessions_beyond_shortcuts_remain_clickable(self):
+        self.status = "completed"
+        self.entries = []
+        template, = self.pages("thread/list")
+        self.threads = [
+            dict(template, id=f"thread-{number}", name=f"Task {number}",
+                 updatedAt=time.time() - number * 86400)
+            for number in range(1, 11)
+        ]
+        sessions, _ = panel_module["session_list"](self, self.history)
+        self.assertEqual(len(sessions), 10)
+        rows = self.rows(*sessions)
+        ninth, = [line for line in rows if "Task 9" in line]
+        tenth, = [line for line in rows if "Task 10" in line]
+        self.assertIn("}9${color}", ninth)
+        self.assertTrue(tenth.startswith("10\t${goto "))
+        self.assertIn("10 д", "".join(rows))
+
+    def rows(self, *sessions):
+        if not sessions:
+            sessions = [self.session()]
         panel = subprocess.check_output([
             "jq", "-r", "-L", directory, "--argjson", "columns", "34",
             "--argjson", "columnWidth", "8", "--argjson", "gotoOrigin", "0",
             "--argjson", "iconShift", "1", "--arg", "bodyColor", "ffffff",
             "--arg", "focusColor", "ffffff", "-f", directory / "panel.jq",
-        ], input=json.dumps({"sessions": [session]}), text=True)
+        ], input=json.dumps({"sessions": sessions}), text=True)
         return panel.splitlines()[2:]
 
     def test_unavailable_details_do_not_raise_a_hand(self):

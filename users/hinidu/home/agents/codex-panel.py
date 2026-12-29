@@ -156,19 +156,12 @@ def last_turn_questions(server, thread, history):
 
 def session_list(server, history):
     loaded = set(server.pages("thread/loaded/list"))
-    threads = {}
-    cutoff = time.time() - 4 * 86400
-    for thread in server.pages("thread/list", sortKey="updated_at", limit=32):
-        if thread["updatedAt"] < cutoff:
-            break
-        threads[thread["id"]] = thread
-    # Old live sessions can still have a running terminal or a pending question.
-    missing = list(loaded - threads.keys())
-    for start in range(0, len(missing), 100):
+    threads = {
+        thread["id"]: thread
         for thread in server.pages(
-            "thread/list", includedThreadIds=missing[start:start + 100]
-        ):
-            threads[thread["id"]] = thread
+            "thread/list", archived=False, sortKey="updated_at", limit=32
+        )
+    }
 
     for thread_id in history.keys() - threads.keys():
         del history[thread_id]
@@ -217,8 +210,6 @@ def session_list(server, history):
             print(error, file=sys.stderr)
             if not question:
                 warning = "Детали сессии недоступны"
-        if state == "done" and thread["updatedAt"] < cutoff:
-            continue
         name = (
             thread.get("name") or thread["preview"].strip()[:100] or thread_id
         )
@@ -262,7 +253,7 @@ def session_list(server, history):
         return priority.get(state, 1), -session["since"], thread_id
 
     sessions.sort(key=session_order)
-    return sessions[:9], loaded
+    return sessions, loaded
 
 
 def xdotool(*args):
@@ -322,7 +313,7 @@ def finish_archived(server, sessions):
 def annotate_reviews(sessions, focused):
     owners = {}
     numbers = {
-        session["id"]: number for number, session in enumerate(sessions, 1)
+        session["id"]: number for number, session in enumerate(sessions[:9], 1)
     }
     registered = {
         path.stem: review.load(path.stem)

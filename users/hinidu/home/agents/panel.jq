@@ -60,7 +60,7 @@ def reviewLines:
    | sessions::wrap($columns - 4)[]
    | indent + (escape | ageColor)];
 
-# $number is what M-s <number> in xmonad jumps to
+# Only the first nine sessions have M-s shortcuts in xmonad.
 def render($number):
   sessions::stateStyle as $style
   | .focused as $focused
@@ -74,7 +74,9 @@ def render($number):
          + (if ($lines | length) > maxQuestionLines
             then [indent + ("…" | questionColor)] else [] end)
      end) as $questionLines
-  | [ ("\($number)" | numberColor) + toColumn(1.5) + ($style.icon | icon | color($style.color)) + toColumn(4) + $nameLines[0] ]
+  | [ (if $number <= 9 then ($number | tostring | numberColor) else "" end)
+      + toColumn(1.5) + ($style.icon | icon | color($style.color))
+      + toColumn(4) + $nameLines[0] ]
     + ($nameLines[1:] | map(indent + .))
     + reviewLines
     + $questionLines
