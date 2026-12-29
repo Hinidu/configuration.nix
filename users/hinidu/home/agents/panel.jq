@@ -8,8 +8,8 @@ import "sessions" as sessions;
 
 def maxQuestionLines: 6;
 
-# "$" starts a conky variable
-def escape: gsub("\\$"; "$$");
+# Conky expands variables and strips comments including the newline.
+def escape: gsub("\\$"; "$$") | gsub("#"; "\\#");
 def color($hex): "${color \($hex)}\(.)${color}";
 # Names get the panel's default (emphasized) color, the rest is body text
 def questionColor: color("#\($bodyColor)");
@@ -57,7 +57,10 @@ def reviewLines:
   [.reviews[]?
    | (if .open then "▶ " else "· " end) + .name
      + (if .count > 0 then " · " + (.count | tostring) else "" end)
-     + (if .others == [] then "" else " \uf071 " + (.others | join(", ")) end)
+     + (if .others == [] then ""
+        elif (.others | length) == 1 then ", ещё в сессии " + .others[0]
+        else ", ещё в сессиях " + (.others | join(", "))
+        end)
    | sessions::wrap($columns - 4)[]
    | indent + (escape | ageColor)];
 

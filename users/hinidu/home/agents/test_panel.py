@@ -131,8 +131,12 @@ class PanelTest(unittest.TestCase):
             panel_module["annotate_reviews"]([first, second], "test")
         self.assertTrue(first["focused"])
         self.assertFalse(second["focused"])
-        self.assertIn("▶ backend · 2 \uf071 #2", "".join(self.rows(first)))
-        self.assertIn("· backend \uf071 #1", "".join(self.rows(second)))
+        self.assertIn(r"▶ backend · 2, ещё в сессии \#2", self.rows(first)[1])
+        self.assertIn(r"· backend, ещё в сессии \#1", self.rows(second)[1])
+
+    def test_hash_in_title_cannot_start_a_conky_comment(self):
+        session = dict(self.session(), name="Fix #42")
+        self.assertIn(r"Fix \#42", self.rows(session)[0])
 
     @patch("review.run")
     def test_only_confirmed_archives_close(self, run):
