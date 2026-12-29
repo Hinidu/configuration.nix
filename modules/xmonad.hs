@@ -5,7 +5,8 @@ import XMonad
 import XMonad.Actions.DynamicProjects
 import XMonad.Hooks.EwmhDesktops
 import XMonad.Hooks.ManageDocks
-import XMonad.Hooks.ManageHelpers (doFullFloat, isFullscreen)
+import XMonad.Hooks.ManageHelpers
+    (doFullFloat, doRaise, isFullscreen, isInProperty)
 import XMonad.Hooks.StatusBar
 import XMonad.Hooks.StatusBar.PP
 import XMonad.Hooks.UrgencyHook
@@ -150,9 +151,16 @@ placeReview = do
     let restore = maybe id W.focusWindow previous
     doF $ if requested then W.shift "diff" else restore . W.shift "diff"
 
+-- Let VK Calls position its overlay across workspaces without taking
+-- focus. The main call window has the same class but lacks these hints.
+isCallWidget = className =? "VK Calls"
+    <&&> isInProperty "_NET_WM_WINDOW_TYPE" "_KDE_NET_WM_WINDOW_TYPE_OVERRIDE"
+    <&&> isInProperty "_NET_WM_STATE" "_NET_WM_STATE_ABOVE"
+
 manageHook' = composeAll
     [ className =? "slack"                --> doShift "im"
     , className =? "AgentReview"          --> placeReview
+    , isCallWidget                        --> (doIgnore <+> doRaise)
     -- The agents panel (conky, a dock xmonad doesn't manage) doesn't take
     -- clicks itself: xmonad listens for them on its window, see
     -- agentsPanelClick. Also run for the panel already shown on restart.
